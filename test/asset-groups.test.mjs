@@ -8,7 +8,7 @@ let t;
 beforeEach(() => (t = tempStudio()));
 afterEach(() => t.cleanup());
 
-test('asset folders sorted into numbered group folders are still found by code', async () => {
+test('older projects: asset folders in numbered group folders are still found by code, labelled by group', async () => {
   const ws = await import('../core/workspace.mjs');
   const slug = ws.createClient('Acme');
   const p = ws.ensureProject(slug, 'Spring');
@@ -20,7 +20,7 @@ test('asset folders sorted into numbered group folders are still found by code',
   fs.renameSync(path.join(base, 'D02-serum'), path.join(base, '02 Approved', 'D02-serum'));
 
   const list = ws.listDeliverables(slug, p);
-  assert.deepEqual(list.map((d) => [d.code, d.group]), [['D01', '01 Working'], ['D02', '02 Approved'], ['D03', null]]);
+  assert.deepEqual(list.map((d) => [d.code, d.group]), [['D01', 'Working'], ['D02', 'Approved'], ['D03', null]]);
   assert.equal(ws.deliverableDir(slug, p, 'D01'), path.join(base, '01 Working', 'D01-serum'));
   // an empty group is not mistaken for an asset, and finding an existing asset never makes a duplicate
   fs.mkdirSync(path.join(base, '03 Other'));
@@ -49,4 +49,34 @@ test('readable copies follow an asset into its group folder, with no leftovers a
   organiseClient(slug);
   assert.ok(fs.existsSync(path.join(base, '01 Working', 'D01-serum', 'versions', 'deck-01.png')));
   assert.ok(!fs.existsSync(path.join(base, 'D01-serum')));
+});
+
+test('new assets sit flat in the project with their deck group as a field; long titles cut on a word', async () => {
+  const ws = await import('../core/workspace.mjs');
+  const { writeYamlAtomic } = await import('../core/fsutil.mjs');
+  const slug = ws.createClient('Acme');
+  const p = ws.ensureProject(slug, 'Spring');
+  const base = ws.projectDir(slug, p);
+  const dir = ws.deliverableDir(slug, p, 'D01', { create: true, title: 'amber night serum and day cream duo with a very long name', group: 'Working' });
+  assert.equal(path.dirname(dir), base);
+  assert.equal(path.basename(dir), 'D01-amber-night-serum-and-day-cream-duo-with');
+  ws.deliverableDir(slug, p, 'D02', { create: true, title: 'gel' });
+  writeYamlAtomic(ws.layout.projectYaml(slug, p), { name: 'Spring', groups: ['Approved', 'Working'] });
+  assert.deepEqual(ws.listDeliverables(slug, p).map((d) => [d.code, d.group, d.rel]), [['D01', 'Working', path.basename(dir)], ['D02', null, 'D02-gel']]);
+  const { projectPage } = await import('../core/projects.mjs');
+  const page = projectPage(slug, p);
+  assert.deepEqual(page.groups, ['Approved', 'Working']);
+  assert.deepEqual(page.deliverables.map((d) => d.group), ['Working', null]);
+  // project-level folders are never taken for assets
+  for (const n of ['progress', 'experiments', '_archive', 'looks', 'directions', 'references']) fs.mkdirSync(path.join(base, n), { recursive: true });
+  assert.equal(ws.listDeliverables(slug, p).length, 2);
+});
+
+test('the image store moved out of .cache: the old place is used until it is moved', async () => {
+  const { mediaRoot } = await import('../core/paths.mjs');
+  assert.equal(mediaRoot(t.dir), path.join(t.dir, 'media'));
+  fs.mkdirSync(path.join(t.dir, '.cache', 'media'), { recursive: true });
+  assert.equal(mediaRoot(t.dir), path.join(t.dir, '.cache', 'media'));
+  fs.mkdirSync(path.join(t.dir, 'media'));
+  assert.equal(mediaRoot(t.dir), path.join(t.dir, 'media'));
 });

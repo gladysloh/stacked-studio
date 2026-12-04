@@ -5,7 +5,7 @@ import { readJsonl, readYaml, sha256 } from './fsutil.mjs';
 import { paths } from './paths.mjs';
 import { pickProvider } from './providers/index.mjs';
 import { frontmatter } from './skills.mjs';
-import { SCRATCH, clientDir, codeOf, layout, readClient } from './workspace.mjs';
+import { SCRATCH, clientDir, codeOf, isGroupFolder, layout, readClient } from './workspace.mjs';
 
 // The local search index (.cache/index.db). It is only a cache: every row comes from files in
 // clients/ (plus the cached Drive listing in .cache/drive/), so it can be deleted at any time and
@@ -118,8 +118,10 @@ function chunksFor(file, client) {
     for (const c of readJsonl(file)) add({ kind: 'deck_comment', status: 'unverified', title: `${c.author ?? 'Comment'}${c.slide ? ` · slide ${c.slide}` : ''}${c.resolved ? ' (resolved)' : ''}`, body: [c.quote && `“${c.quote}”`, c.body].filter(Boolean).join('\n'), tags: [rel[1], c.asset_code].filter(Boolean).join(' ') });
   } else if (project && (name === 'brief.md' || rel.includes('concepts')) && name.endsWith('.md')) {
     // projects/<p>/brief.md, projects/<p>/<CODE-name>/brief.md, …/concepts/<c>.md
-    const inDeliverable = rel.length >= 4 && !rel[2].startsWith('_') && rel[2] !== 'concepts';
-    const code = inDeliverable ? codeOf(rel[2]) : null;
+    // (older projects: one group folder deeper, e.g. projects/<p>/01 Working/<CODE-name>/brief.md)
+    const sub = rel[2] && isGroupFolder(path.join(clientDir(client), ...rel.slice(0, 3))) ? 3 : 2;
+    const inDeliverable = rel.length >= sub + 2 && !rel[sub].startsWith('_') && rel[sub] !== 'concepts';
+    const code = inDeliverable ? readYaml(path.join(clientDir(client), ...rel.slice(0, sub + 1), 'deliverable.yaml'), {})?.code ?? codeOf(rel[sub]) : null;
     const kind = rel.includes('concepts') ? 'concept' : inDeliverable ? 'deliverable' : 'brief';
     const label = kind === 'deliverable' ? code : kind === 'concept' ? [code, name.replace(/\.md$/, '')].filter(Boolean).join(' · ') : null;
     for (const s of sections(fs.readFileSync(file, 'utf8'), label ?? 'Brief')) add({ kind, status: 'source', ...s, title: label && s.title !== label ? `${label} · ${s.title}` : s.title, tags: label ?? '' });

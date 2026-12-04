@@ -6,7 +6,7 @@ import { readYaml, slugify, writeJsonAtomic, readJson, writeYamlAtomic } from '.
 import { EXT, mediaPath } from '../media.mjs';
 import { paths } from '../paths.mjs';
 import { addReview, requireGeneration, reviewsFor, withReview } from '../records.mjs';
-import { SCRATCH, clientDir, readClient } from '../workspace.mjs';
+import { SCRATCH, clientDir, listDeliverables, listProjects, readClient } from '../workspace.mjs';
 import { fileId } from './api.mjs';
 import { downloadTo, ensurePath, findByName, getFile, indexClientDrive, updateFile, uploadPath } from './drive.mjs';
 
@@ -276,9 +276,11 @@ export async function pushToDrive(client, { parts = ['brand', 'products', 'libra
   for (const part of parts) {
     const pattern = PUSH_PARTS[part];
     if (!pattern) throw new StudioError(`Unknown part "${part}". Use: ${Object.keys(PUSH_PARTS).join(', ')}.`);
-    // Expand each * one folder level at a time (projects/*/*/final → every deliverable's final/).
-    let roots = [''];
-    for (const seg of pattern.split('/')) {
+    // projects/*/*/final → every deliverable's final/ (found the same way everywhere, so older
+    // projects with group folders are included); other * expand one folder level at a time.
+    const inDeliverables = pattern.match(/^projects\/\*\/\*\/(.+)$/)?.[1];
+    let roots = inDeliverables ? listProjects(client).flatMap((p) => listDeliverables(client, p.slug).map((d) => path.posix.join('projects', p.slug, d.rel.split(path.sep).join('/'), inDeliverables))) : [''];
+    for (const seg of inDeliverables ? [] : pattern.split('/')) {
       roots = roots.flatMap((r) => {
         if (seg !== '*') return [path.posix.join(r, seg)];
         const abs = path.join(dir, r);

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { hasCookie, hostOriginError, openInBrowser, readRaw as readRawBody, sendFile as sendFileBase, sendJson } from '../shared/http.mjs';
 import YAML from 'yaml';
 import { paths } from '../../core/paths.mjs';
+import { deliverablesIn, SCRATCH } from '../../core/workspace.mjs';
 
 // Scene: a browser photo-set editor (React + three.js, no build). Compose products, set, camera and
 // lights per asset; the set is saved in the asset's 3d/ folder (scene.json, one working file) and
@@ -57,10 +58,10 @@ function walkGlbs(dir, depth = 8, out = []) {
   return out;
 }
 
-function clientDirs(workspace) {
+function clientDirs(workspace, { scratch = false } = {}) {
   const clients = path.join(workspace, 'clients');
   return listDir(clients)
-    .filter((c) => c.isDirectory() && !c.name.startsWith('.') && !c.name.startsWith('_'))
+    .filter((c) => c.isDirectory() && !c.name.startsWith('.') && (!c.name.startsWith('_') || (scratch && c.name === SCRATCH)))
     .map((c) => path.join(clients, c.name));
 }
 
@@ -114,22 +115,16 @@ export function discoverAssets({ workspace = paths().workspace, folders = [] } =
   return [...found.values()];
 }
 
-/** Every asset folder (has a deliverable.yaml) in every project. */
+/** Every asset folder in every project (scratch included), found the same way as everywhere else in the studio. */
 export function discoverDeliverables({ workspace = paths().workspace } = {}) {
   const out = [];
-  const walk = (dir, depth, ctx) => {
-    for (const e of listDir(dir)) {
-      if (!e.isDirectory() || e.name.startsWith('.') || e.name.startsWith('_') || SKIP.has(e.name) || e.name === '3d') continue;
-      const p = path.join(dir, e.name);
-      if (fs.existsSync(path.join(p, 'deliverable.yaml'))) {
-        const y = readYaml(path.join(p, 'deliverable.yaml'));
-        out.push({ id: idOf(p), dir: p, code: y.code || e.name.split('-')[0], name: e.name, project: ctx.project, client: ctx.client });
-      } else if (depth > 0) walk(p, depth - 1, ctx);
-    }
-  };
-  for (const c of clientDirs(workspace)) {
+  for (const c of clientDirs(workspace, { scratch: true })) {
     for (const p of listDir(path.join(c, 'projects'))) {
-      if (p.isDirectory() && !p.name.startsWith('.')) walk(path.join(c, 'projects', p.name), 2, { client: path.basename(c), project: p.name });
+      if (!p.isDirectory() || p.name.startsWith('.')) continue;
+      for (const d of deliverablesIn(path.join(c, 'projects', p.name))) {
+        if (!fs.existsSync(path.join(d.dir, 'deliverable.yaml'))) continue; // an asset has its deliverable.yaml
+        out.push({ id: idOf(d.dir), dir: d.dir, code: d.code, name: d.folder, project: p.name, client: path.basename(c) });
+      }
     }
   }
   return out.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));

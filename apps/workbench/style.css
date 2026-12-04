@@ -77,6 +77,7 @@ details.card[open] summary { margin-bottom: 8px; }
 .flow { margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
 .deckbar { gap: 6px; }
 .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; margin-top: 12px; }
+.assets > h3.group { grid-column: 1 / -1; margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--muted, #666); }
 .asset { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; }
 .asset:hover { border-color: var(--muted); }
 .asset img, .asset .noimg { width: 72px; height: 90px; object-fit: cover; border-radius: 6px; aspect-ratio: auto; }

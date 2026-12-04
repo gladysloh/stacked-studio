@@ -53,12 +53,14 @@ export const projectDir = (client, project) => path.join(clientDir(client), 'pro
  * The client folder layout, in one place. Everything else asks here for paths.
  *
  *   client.yaml
- *   brand/brand.md, brand/notes/, brand/logos/
- *   products/<product>/product.yaml (+ photos/, cutouts/), products/_groups/<group>/
+ *   brand/brand.md, brand/notes/, brand/logos/, brand/assets/
+ *   products/<product>/product.yaml (+ photos/, cutouts/, 3d/), products/_groups/<group>/
  *   library/references/references.yaml (+ <subject>/…), library/past-work/past-work.yaml, library/moodboards/<board>/board.yaml
  *   decks/<deck>/
  *   inbox/
- *   projects/<project>/project.yaml, brief.md, <CODE>-<name>/ (deliverables), _records/
+ *   projects/<project>/project.yaml, brief.md, sections.yaml, references/, directions/, looks/, progress/,
+ *     <CODE>-<name>/ (deliverables: deliverable.yaml, brief.md, references/, versions/, final/, 3d/, experiments/),
+ *     _archive/, _records/
  */
 export const layout = {
   clientYaml: (c) => path.join(clientDir(c), 'client.yaml'),
@@ -66,6 +68,9 @@ export const layout = {
   brand: (c) => path.join(clientDir(c), 'brand', 'brand.md'),
   notes: (c) => path.join(clientDir(c), 'brand', 'notes'),
   products: (c) => path.join(clientDir(c), 'products'),
+  product: (c, slug) => path.join(clientDir(c), 'products', slug),
+  productGroups: (c) => path.join(clientDir(c), 'products', '_groups'),
+  product3d: (c, slug) => path.join(clientDir(c), 'products', slug, '3d'),
   library: (c) => path.join(clientDir(c), 'library'),
   references: (c) => path.join(clientDir(c), 'library', 'references', 'references.yaml'),
   pastWork: (c) => path.join(clientDir(c), 'library', 'past-work', 'past-work.yaml'),
@@ -74,13 +79,18 @@ export const layout = {
   decks: (c) => path.join(clientDir(c), 'decks'),
   inbox: (c) => path.join(clientDir(c), 'inbox'),
   projects: (c) => path.join(clientDir(c), 'projects'),
+  projectYaml: (c, p) => path.join(projectDir(c, p), 'project.yaml'),
+  /** A project-level folder shared by its deliverables: references, directions, looks, progress, _archive. */
+  projectSub: (c, p, name) => path.join(projectDir(c, p), name),
+  /** A deliverable's 3D work: scene.json, .blend versions, renders/, textures/, hdri/, archive/. */
+  deliverable3d: (deliverableDir) => path.join(deliverableDir, '3d'),
   records: (c, p) => path.join(projectDir(c, p), '_records'),
   generations: (c, p) => path.join(projectDir(c, p), '_records', 'generations'),
   review: (c, p) => path.join(projectDir(c, p), '_records', 'review.jsonl'),
 };
 
 // Folder names inside a project that are never deliverables.
-export const PROJECT_RESERVED = new Set(['_records', 'concepts', 'images', 'final', 'versions', 'references', 'looks', 'directions']);
+export const PROJECT_RESERVED = new Set(['_records', '_archive', 'concepts', 'images', 'final', 'versions', 'references', 'looks', 'directions', 'progress', 'experiments']);
 const CLIENT_DIRS = ['brand/notes', 'products', 'library/references', 'library/past-work', 'library/moodboards', 'decks', 'inbox', 'projects'];
 
 export function listClients() {
@@ -129,7 +139,7 @@ export function createClient(name, fields = {}) {
 }
 
 export function listProjects(client) {
-  const dir = path.join(clientDir(client), 'projects');
+  const dir = layout.projects(client);
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
@@ -175,35 +185,55 @@ export function allProjects() {
 export const codeOf = (folder) => String(folder).match(/^([A-Za-z0-9]+)/)?.[1] ?? folder;
 
 /**
- * A group folder people use to sort a project's assets, e.g. "01 Working", "02 Approved", "03 Other":
- * starts with two digits and a space, "_" or "-", and holds no deliverable.yaml itself.
+ * Deliverables sit directly in the project folder. Their deck group (Working, Approved, Other…) is the
+ * `group` field in deliverable.yaml, in the order listed by project.yaml `groups`.
+ *
+ * Older projects sorted them into group folders ("01 Working", "02 Approved"): two digits, then a
+ * space, "_" or "-", and no deliverable.yaml itself. These are still read, never written.
  */
 export const isGroupFolder = (dir) => /^\d{2}[ _-]/.test(path.basename(dir)) && !fs.existsSync(path.join(dir, 'deliverable.yaml'));
+/** "01 Working" → "Working". */
+export const groupLabel = (folder) => String(folder).replace(/^\d{2}[ _-]+/, '').trim() || String(folder);
 
-/** Every deliverable folder in a project, at the top level or one level down in a group folder: [{ code, folder, dir, group, rel }], `rel` being its path inside the project. */
+/** Every deliverable folder in a project: [{ code, folder, dir, group, rel }], `rel` being its path inside the project. */
 export function listDeliverables(client, project) {
-  const base = projectDir(client, project);
+  return deliverablesIn(projectDir(client, project));
+}
+
+/** The same, for a project folder given by path (apps that work on another workspace use this). */
+export function deliverablesIn(base) {
   if (!fs.existsSync(base)) return [];
   const folders = (dir) => fs.readdirSync(dir).filter((n) => !n.startsWith('.') && !n.startsWith('_') && !PROJECT_RESERVED.has(n) && fs.statSync(path.join(dir, n)).isDirectory());
   const out = [];
   for (const n of folders(base)) {
     const dir = path.join(base, n);
-    if (isGroupFolder(dir)) for (const m of folders(dir)) out.push({ folder: m, dir: path.join(dir, m), group: n });
-    else out.push({ folder: n, dir, group: null });
+    if (isGroupFolder(dir)) for (const m of folders(dir)) out.push({ folder: m, dir: path.join(dir, m), groupFolder: n });
+    else out.push({ folder: n, dir, groupFolder: null });
   }
   return out
     .sort((a, b) => a.folder.localeCompare(b.folder))
-    .map((d) => ({ code: readYaml(path.join(d.dir, 'deliverable.yaml'), {})?.code ?? codeOf(d.folder), ...d, rel: d.group ? `${d.group}/${d.folder}` : d.folder }));
+    .map(({ groupFolder, ...d }) => {
+      const meta = readYaml(path.join(d.dir, 'deliverable.yaml'), {}) ?? {};
+      return { code: meta.code ?? codeOf(d.folder), ...d, group: meta.group ?? (groupFolder ? groupLabel(groupFolder) : null), rel: groupFolder ? `${groupFolder}/${d.folder}` : d.folder };
+    });
 }
 
-/** The folder for a deliverable code; with `title`, created as <CODE>-<title> when it doesn't exist. */
-export function deliverableDir(client, project, code, { title, create = false } = {}) {
+/** Folder-name part from a title: at most 40 characters, cut at a word boundary. */
+export function deliverableSlug(title) {
+  const s = slugify(title);
+  if (s.length <= 40) return s;
+  const cut = s.slice(0, 41);
+  return (cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : s.slice(0, 40)).replace(/-+$/, '');
+}
+
+/** The folder for a deliverable code; with `create`, made as <CODE>-<title> directly in the project folder (with its `group`, if given). */
+export function deliverableDir(client, project, code, { title, group, create = false } = {}) {
   const hit = listDeliverables(client, project).find((d) => d.code.toLowerCase() === String(code).toLowerCase());
   if (hit) return hit.dir;
   if (!create) return null;
-  const name = title ? `${code}-${slugify(title).slice(0, 40).replace(/-+$/, '')}` : String(code);
+  const name = title ? `${code}-${deliverableSlug(title)}` : String(code);
   const dir = path.join(projectDir(client, project), name);
   fs.mkdirSync(dir, { recursive: true });
-  if (!fs.existsSync(path.join(dir, 'deliverable.yaml'))) writeYamlAtomic(path.join(dir, 'deliverable.yaml'), { code: String(code), status: 'not_started' });
+  if (!fs.existsSync(path.join(dir, 'deliverable.yaml'))) writeYamlAtomic(path.join(dir, 'deliverable.yaml'), { code: String(code), ...(group ? { group: String(group) } : {}), status: 'not_started' });
   return dir;
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonl, readYaml } from './fsutil.mjs';
 import { listGenerations, withReview } from './records.mjs';
-import { clientDir, deliverableDir, layout, listClients, listDeliverables, listProjects } from './workspace.mjs';
+import { clientDir, deliverableDir, layout, listClients, listDeliverables, listProjects, projectDir } from './workspace.mjs';
 import { listProducts } from './products.mjs';
 import { sectionFor } from './sections.mjs';
 
@@ -83,14 +83,17 @@ export function clientPage(client) {
 }
 
 export function projectPage(client, project) {
-  const dir = path.join(clientDir(client), 'projects', project);
-  const meta = readYaml(path.join(dir, 'project.yaml'), {}) ?? {};
+  const dir = projectDir(client, project);
+  const meta = readYaml(layout.projectYaml(client, project), {}) ?? {};
   const brief = fs.existsSync(path.join(dir, 'brief.md')) ? fs.readFileSync(path.join(dir, 'brief.md'), 'utf8') : null;
   const gens = listGenerations({ client, project, limit: 100_000 });
-  const deliverables = deliverableDirs(client, project).map((code) => deliverableSummary(client, project, code, gens));
+  const listed = listDeliverables(client, project);
+  const deliverables = listed.map((d) => ({ ...deliverableSummary(client, project, d.code, gens), group: d.group }));
+  // Deck groups in the deck's order (project.yaml groups), then any others as found.
+  const groups = [...new Set([...(meta.groups ?? []), ...listed.map((d) => d.group).filter(Boolean)])];
   const loose = gens.filter((g) => g.status === 'done' && !g.deliverable).length;
   const decks = { draft: meta.links?.review_deck?.url ?? null, team: meta.links?.team_review?.url ?? null };
-  return { client, project, name: meta.name ?? project, status: meta.status ?? 'active', deck: meta.deck ?? null, decks, brief, deliverables, other_images: loose };
+  return { client, project, name: meta.name ?? project, status: meta.status ?? 'active', deck: meta.deck ?? null, decks, brief, groups, deliverables, other_images: loose };
 }
 
 export function deliverablePage(client, project, code) {

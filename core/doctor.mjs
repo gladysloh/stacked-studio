@@ -41,9 +41,11 @@ export async function runChecks() {
   add('workspace', 'Workspace', wsOk ? 'ok' : 'fail', displayPath(p.workspace), wsOk ? undefined : SETUP);
 
   if (p.workspace === repoRoot) {
-    const safe = ['clients/x', 'team/x', '.cache/x'].every(gitIgnored);
-    add('private', 'Client data private', safe ? 'ok' : 'fail', safe ? 'clients/, team/, .cache/ ignored by git' : 'NOT ignored', safe ? undefined : 'Restore .gitignore from the repo: git checkout .gitignore');
+    const safe = ['clients/x', 'media/x', 'team/x', '.cache/x'].every(gitIgnored);
+    add('private', 'Client data private', safe ? 'ok' : 'fail', safe ? 'clients/, media/, team/, .cache/ ignored by git' : 'NOT ignored', safe ? undefined : 'Restore .gitignore from the repo: git checkout .gitignore');
   }
+
+  if (p.media === path.join(p.cache, 'media')) add('media-store', 'Image store', 'warn', 'still in .cache/media', 'Move it out of the cache: mv .cache/media media');
 
   const skills = listSkills();
   add('skills', 'Skills', lockMatches() ? 'ok' : 'fail', `${skills.filter((s) => s.type === 'skill').length} skills, ${skills.filter((s) => s.type === 'pipeline').length} pipelines`, lockMatches() ? undefined : SETUP);

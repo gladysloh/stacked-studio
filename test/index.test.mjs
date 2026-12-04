@@ -72,3 +72,14 @@ test('rebuild from scratch gives the same answer', async () => {
   rebuild();
   assert.equal((await search('serum', { client: slug })).results.length, before);
 });
+
+test('a brief inside an older group folder (01 Working/…) is indexed under its own code', async () => {
+  const slug = await seed();
+  const dir = path.join(t.ws, 'clients', slug, 'projects', 'spring-2027');
+  fs.mkdirSync(path.join(dir, '01 Working'));
+  fs.renameSync(path.join(dir, 'D01-night-serum'), path.join(dir, '01 Working', 'D01-night-serum'));
+  const { search } = await import('../core/index.mjs');
+  const r = await search('golden morning light serum', { client: slug, kinds: ['deliverable'] });
+  assert.ok(r.results.length >= 1);
+  assert.ok(r.results.every((x) => /^D01/.test(x.title)), r.results.map((x) => x.title).join(', '));
+});

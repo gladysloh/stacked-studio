@@ -205,13 +205,18 @@ async function projectView(client, project) {
   const list = h('div', { class: 'assets' });
   const render = () => {
     const words = q.value.toLowerCase();
-    const rows = d.deliverables.filter((x) => (!ui.filter || has(x, ui.filter)) && (!words || `${x.code} ${x.product} ${x.key_message}`.toLowerCase().includes(words)));
-    list.replaceChildren(...rows.map((x) => h('a', { class: 'asset', href: `#/c/${enc(client)}/p/${enc(project)}/d/${enc(x.code)}` },
+    const rows = d.deliverables.filter((x) => (!ui.filter || has(x, ui.filter)) && (!words || `${x.code} ${x.product} ${x.key_message} ${x.group ?? ''}`.toLowerCase().includes(words)));
+    const card = (x) => h('a', { class: 'asset', href: `#/c/${enc(client)}/p/${enc(project)}/d/${enc(x.code)}` },
       thumb(x.thumb, x.code),
       h('div', { class: 'col' },
         h('span', { class: 'row' }, h('b', { class: 'code' }, x.code), x.product ? h('span', { class: 'clip' }, x.product) : null),
         x.key_message ? h('span', { class: 'muted clip' }, x.key_message) : null,
-        x.images ? chips(x.counts) : h('span', { class: 'muted' }, x.thumb_kind === 'deck' ? 'Deck image only' : 'Not started')))));
+        x.images ? chips(x.counts) : h('span', { class: 'muted' }, x.thumb_kind === 'deck' ? 'Deck image only' : 'Not started')));
+    // Deck groups (Working, Approved, Other…) as headings, in the deck's order; ungrouped assets last.
+    const groups = [...(d.groups ?? []), null].filter((g) => rows.some((x) => (x.group ?? null) === g));
+    list.replaceChildren(...(groups.length > 1 || groups[0]
+      ? groups.flatMap((g) => [h('h3', { class: 'group' }, g ?? 'Other assets'), ...rows.filter((x) => (x.group ?? null) === g).map(card)])
+      : rows.map(card)));
     if (!rows.length) list.replaceChildren(h('div', { class: 'empty' }, d.deliverables.length ? 'Nothing matches.' : 'No assets in this project yet.'));
   };
   q.addEventListener('input', () => ((ui.find = q.value), render()));

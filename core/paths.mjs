@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * The workspace: clients/, team/ and .cache/ (all gitignored). Defaults to the checkout itself so a
+ * The workspace: clients/, media/, team/ and .cache/ (all gitignored). Defaults to the checkout itself so a
  * teammate can see everything in one place. Override with STACKED_WORKSPACE (tests, or a second studio).
  */
 export function workspaceRoot() {
@@ -19,6 +19,16 @@ export function userHome() {
   return process.env.STACKED_USER_HOME ? path.resolve(process.env.STACKED_USER_HOME) : path.join(os.homedir(), '.stacked-studio');
 }
 
+/**
+ * The image store: every image by its content hash. Private data, not a cache (never delete it).
+ * It used to live in .cache/media; until that folder is moved, the old place is still used.
+ */
+export function mediaRoot(ws = workspaceRoot()) {
+  const media = path.join(ws, 'media');
+  const legacy = path.join(ws, '.cache', 'media');
+  return !fs.existsSync(media) && fs.existsSync(legacy) ? legacy : media;
+}
+
 export function paths(ws = workspaceRoot(), user = userHome()) {
   const cache = path.join(ws, '.cache');
   return {
@@ -27,7 +37,7 @@ export function paths(ws = workspaceRoot(), user = userHome()) {
     team: path.join(ws, 'team'),
     teamConfig: path.join(ws, 'team', 'team.yaml'),
     cache,
-    media: path.join(cache, 'media'),
+    media: mediaRoot(ws),
     index: path.join(cache, 'index.db'),
     skillsLock: path.join(cache, 'skills.lock.json'),
     setupState: path.join(cache, 'setup-state.json'),

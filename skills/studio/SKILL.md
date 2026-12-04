@@ -95,10 +95,10 @@ Say Image, Version (v1, v2), History, Needs review, Selected, Refine, Submitted,
 Call `studio_status` and report the one fix it gives. Keys are typed by the person in their own terminal (`studio keys set gemini`); never ask for a key in chat.
 
 ## Sorting a project's assets into groups
-A project with many assets can sort its asset folders into numbered group folders, one level deep: `01 Working/` (assets the person is tagged on and still making), `02 Approved/` (marked APPROVED in the working deck), `03 Other/` (not theirs). A group folder starts with two digits and a space, `_` or `-`, and has no `deliverable.yaml`. The studio finds assets by code wherever they sit, so generating, `organise_folders`, the decks and Drive work the same. New assets from a deck sync land at the top of the project: move them into a group when asked, and move an asset between groups only when the person says so (or its working-deck status changes and they asked you to keep groups in step).
+Asset folders always sit directly in the project folder. Their group is the `group` field in each `deliverable.yaml`: `Working` (assets the person is tagged on and still making), `Approved` (marked APPROVED in the working deck), `Other` (not theirs). `project.yaml` `groups: [Working, Approved, Other]` sets their order; the Workbench shows them as headings. Set or change an asset's group only when the person says so (or its working-deck status changes and they asked you to keep groups in step). Never make group folders; older ones (`01 Working/`) are still read.
 
 ## When the working deck renumbers its assets
 The code in the slide's own code box is the asset's code (a code in the header table can be a hidden leftover). After a re-sync, match local asset folders to the deck by content (product, key messaging, creative idea), not by number. Then:
 1. Write `projects/<p>/renumber.yaml` (`renumbers: [{at, map: {OLD: NEW}, dropped: [...]}]`). Records are never edited; versions made before `at` are read with the new code.
-2. Rename the asset folders and set `code` (keep `code_was`); move dropped assets to `_dropped-<folder>`.
+2. Rename the asset folders and set `code` (keep `code_was`); move dropped assets to `projects/<p>/_archive/<folder>`.
 3. Update `links.review_deck.assets`, then `organise_folders`, `drive_push_versions` (moves Drive files to the new code folders) and `review_deck`.

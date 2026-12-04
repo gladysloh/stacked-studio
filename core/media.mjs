@@ -5,7 +5,7 @@ import { imageSize } from './imagesize.mjs';
 import { paths } from './paths.mjs';
 import { StudioError } from './errors.mjs';
 
-// The media cache: every image or video stored once by its content hash, in .cache/media/ab/abcd….png.
+// The media cache: every image or video stored once by its content hash, in media/ab/abcd….png (see paths.mjs).
 // Records refer to media by sha256 (and by Drive file id once uploaded), never by a folder path, so
 // the same image can be used by many projects and the cache can be refilled from Drive.
 

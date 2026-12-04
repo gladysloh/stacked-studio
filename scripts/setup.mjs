@@ -70,7 +70,7 @@ const steps = [
     label: 'Workspace',
     check: () => (fs.existsSync(p.clients) && fs.existsSync(p.cache) && fs.existsSync(p.user) ? { needed: false, detail: displayPath(p.workspace) } : { needed: true, detail: 'create clients/, .cache/ and ~/.stacked-studio' }),
     run: () => {
-      for (const d of [p.clients, p.media, p.user]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+      for (const d of [p.clients, p.media, p.cache, p.user]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
       return `${displayPath(p.clients)} (private, not in git)`;
     },
   },

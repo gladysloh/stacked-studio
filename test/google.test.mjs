@@ -247,6 +247,16 @@ test('drive: init makes the client folder in the Shared Drive; save uploads once
   assert.match(up.meta.name, new RegExp(img2.id.slice(-6)));
   const again2 = await sd2.pushProjectVersions(slug, 'spring', { includeTests: true });
   assert.equal(again2.uploaded, 0);
+
+  // Mirroring the readable folders finds every asset's final/, also inside an older group folder.
+  const pdir = path.join(t.ws, 'clients', slug, 'projects', 'spring');
+  const d1 = path.basename(ws.deliverableDir(slug, 'spring', 'D01', { create: true, title: 'serum' }));
+  fs.mkdirSync(path.join(pdir, d1, 'final'), { recursive: true });
+  fs.writeFileSync(path.join(pdir, d1, 'final', 'signed-off.png'), png);
+  assert.equal((await sd2.pushToDrive(slug, { parts: ['final'], dryRun: true })).files, 1);
+  fs.mkdirSync(path.join(pdir, '01 Working'));
+  fs.renameSync(path.join(pdir, d1), path.join(pdir, '01 Working', d1));
+  assert.equal((await sd2.pushToDrive(slug, { parts: ['final'], dryRun: true })).files, 1);
 });
 
 test('slides: deck import writes slides, notes and comments; re-import reports nothing new', async () => {
