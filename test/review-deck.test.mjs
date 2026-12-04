@@ -8,11 +8,11 @@ import { pngFile, tempStudio } from './helpers.mjs';
 const t = tempStudio();
 
 test('review deck: version labels come from the request; pptx is a valid zip with one slide per page', async () => {
-  const { versionLabel } = await import('../core/review-deck.mjs');
+  const { versionLabel } = await import('../core/decks/review-deck.mjs');
   assert.deepEqual(versionLabel({ version: 1, instruction: 'ABC005 Option 1 (slide 4 comments): rocks more realistic' }), { label: 'Option 1', note: 'rocks more realistic', source: 'slide 4 comments' });
   assert.equal(versionLabel({ version: 3, instruction: 'warmer light please' }).label, 'Version 3');
 
-  const { buildPptx, emu } = await import('../core/pptx-write.mjs');
+  const { buildPptx, emu } = await import('../core/decks/pptx-write.mjs');
   const png = fs.readFileSync(pngFile(t.dir, 'tiny.png'));
   const bytes = buildPptx({
     slides: [
@@ -31,7 +31,7 @@ test('review deck: version labels come from the request; pptx is a valid zip wit
 });
 
 test('review deck: summarised changes (review_notes) replace raw comments, newest date first', async () => {
-  const { changesFor } = await import('../core/review-deck.mjs');
+  const { changesFor } = await import('../core/decks/review-deck.mjs');
   const notes = [
     { date: '2026-11-20', change: 'Rocks more realistic', done: true },
     { date: '2026-11-24', change: 'Beach should feel Southeast Asian' },
@@ -63,7 +63,7 @@ test('review deck: rejected versions are left out; an asset in the chosen list w
     const f = path.join(t.ws, 'clients', slug, 'projects', p, '_records', 'generations', `${g.id}.yaml`);
     fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
   }
-  const { reviewDeckData } = await import('../core/review-deck.mjs');
+  const { reviewDeckData } = await import('../core/decks/review-deck.mjs');
   const d = reviewDeckData(slug, p, { only: ['D01', 'D02'] });
   const d01 = d.assets.find((x) => x.code === 'D01');
   assert.deepEqual(d01.versions.map((v) => v.id), [b.id]);
@@ -72,7 +72,7 @@ test('review deck: rejected versions are left out; an asset in the chosen list w
 });
 
 test('review deck: concept board directions get letters, resolve refs by sha or path, and add a slide before the versions', async () => {
-  const { conceptBoard, buildReviewDeck } = await import('../core/review-deck.mjs');
+  const { conceptBoard, buildReviewDeck } = await import('../core/decks/review-deck.mjs');
   const { importFile } = await import('../core/media.mjs');
   const dir = path.join(t.dir, 'board');
   fs.mkdirSync(dir, { recursive: true });
@@ -109,7 +109,7 @@ test('review deck: concept board directions get letters, resolve refs by sha or 
 });
 
 test('review deck: a project look adds a Scene guide section (scene + colours, then lettered options) before the assets', async () => {
-  const { buildSections } = await import('../core/review-deck.mjs');
+  const { buildSections } = await import('../core/decks/review-deck.mjs');
   const { importFile } = await import('../core/media.mjs');
   const ws = await import('../core/workspace.mjs');
   const fsu = await import('../core/fsutil.mjs');
@@ -139,7 +139,7 @@ test('review deck: one asset can have a round entry per concept, each with its o
   const { runOp } = await import('../core/ops.mjs');
   const fsu = await import('../core/fsutil.mjs');
   const { listGenerations } = await import('../core/records.mjs');
-  const { buildSections } = await import('../core/review-deck.mjs');
+  const { buildSections } = await import('../core/decks/review-deck.mjs');
   const slug = ws.createClient('Roundco');
   const p = ws.ensureProject(slug, 'Spring');
   const d = ws.deliverableDir(slug, p, 'R01', { title: 'Hero', create: true });
@@ -178,7 +178,7 @@ test('review deck: rejected round options are left out; the team deck shows roun
   const { runOp } = await import('../core/ops.mjs');
   const fsu = await import('../core/fsutil.mjs');
   const { listGenerations, addReview } = await import('../core/records.mjs');
-  const { buildSections } = await import('../core/review-deck.mjs');
+  const { buildSections } = await import('../core/decks/review-deck.mjs');
   const slug = ws.createClient('Teamco');
   const p = ws.ensureProject(slug, 'Spring');
   const d = ws.deliverableDir(slug, p, 'T01', { title: 'Hero', create: true });
@@ -233,7 +233,7 @@ test('review deck: a direction with refs shows them on the left of every slide, 
   const fsu = await import('../core/fsutil.mjs');
   const { runOp } = await import('../core/ops.mjs');
   const { listGenerations } = await import('../core/records.mjs');
-  const { buildSections } = await import('../core/review-deck.mjs');
+  const { buildSections } = await import('../core/decks/review-deck.mjs');
   const slug = ws.createClient('Refco');
   const p = ws.ensureProject(slug, 'Autumn');
   const d = ws.deliverableDir(slug, p, 'G01', { title: 'Pour', create: true });

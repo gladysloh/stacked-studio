@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasCookie, hostOriginError, openInBrowser, readJson, sendFile as sendFileBase, sendJson } from '../shared/http.mjs';
 import { BLENDER_SCRIPTS, blenderPath, runBlender } from '../../core/blender.mjs';
 
 // Stage: a browser view of a Blender scene (three.js) to pick the angle and move products and props.
@@ -65,38 +66,16 @@ export async function startStage({ blend, port = 4322, host = '127.0.0.1', open 
 
   const token = crypto.randomBytes(24).toString('base64url');
   let actual = port;
-  const hosts = () => [`127.0.0.1:${actual}`, `localhost:${actual}`];
-  const send = (res, status, body) => {
-    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  const readBody = (req) =>
-    new Promise((resolve, reject) => {
-      let data = '';
-      req.on('data', (c) => {
-        data += c;
-        if (data.length > 1_000_000) reject(new Error('Too large.'));
-      });
-      req.on('end', () => {
-        try {
-          resolve(data ? JSON.parse(data) : {});
-        } catch {
-          reject(new Error('Bad request.'));
-        }
-      });
-    });
-  const sendFile = (res, file) => {
-    if (!fs.existsSync(file)) return send(res, 404, { error: 'Not found.' });
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-    fs.createReadStream(file).pipe(res);
-  };
-  const cookieOk = (req) => (req.headers.cookie || '').split(';').some((c) => c.trim() === `ss_stage=${token}`);
+  const send = sendJson;
+  const sendFile = (res, file) => sendFileBase(res, file, TYPES);
+  const readBody = (req) => readJson(req);
+  const cookieOk = (req) => hasCookie(req, 'ss_stage', token);
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (!hosts().includes(req.headers.host)) return send(res, 403, { error: 'Wrong host.' });
-      if (req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, { error: 'Wrong origin.' });
+      const bad = hostOriginError(req, actual);
+      if (bad) return send(res, 403, { error: bad });
       if (url.pathname === '/login') {
         if (url.searchParams.get('t') !== token) return send(res, 403, { error: 'This link has expired. Run studio stage again.' });
         res.writeHead(302, { 'set-cookie': `ss_stage=${token}; HttpOnly; SameSite=Strict; Path=/`, location: '/' });
@@ -139,11 +118,6 @@ export async function startStage({ blend, port = 4322, host = '127.0.0.1', open 
   actual = server.address().port;
   const link = `http://127.0.0.1:${actual}/login?t=${token}`;
   if (!quiet) console.log(`Stage: ${link}\nLayouts and renders go to ${path.relative(process.cwd(), p.dir) || p.dir}\nKeep this window open. Ctrl+C to stop.`);
-  if (open) {
-    const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
-    try {
-      spawn(opener, [link], { stdio: 'ignore', detached: true, shell: process.platform === 'win32' }).unref();
-    } catch {}
-  }
+  if (open) openInBrowser(link);
   return { server, port: actual, link, token, paths: p, close: () => new Promise((r) => server.close(r)) };
 }

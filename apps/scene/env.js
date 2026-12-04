@@ -10,7 +10,7 @@ const RAD = Math.PI / 180;
 export const ENVS = {
   sweep: { name: 'Studio sweep', note: 'Seamless paper backdrop that curves up behind the products.', lights: 'studio', grid: false, defaults: { color: '#e9e9ec' } },
   table: { name: 'Tabletop', note: 'A table the products stand on, with a wall behind.', lights: 'studio', grid: false, defaults: { surface: '#d8c3a1', wall: '#efe9e1' } },
-  gradient: { name: 'Gradient backdrop', note: 'Flat backdrop, upper-left to lower-right, like APS025.', lights: 'studio', grid: true, defaults: { a: '#a9d2f5', b: '#cdb6ee' } },
+  gradient: { name: 'Gradient backdrop', note: 'Flat backdrop, upper-left to lower-right, like ABC025.', lights: 'studio', grid: true, defaults: { a: '#a9d2f5', b: '#cdb6ee' } },
   outdoor: { name: 'Outdoor', note: 'Open sky and sand. The sun is part of the set: set its height and direction.', lights: 'outdoor', grid: false, defaults: { ground: '#e8d3ad', sun_elevation: 35, sun_azimuth: -45, sun_strength: 3, haze: 3 } },
   water: { name: 'Water', note: 'Waterline across the frame, like an aquarium front.', lights: 'studio', grid: false, defaults: { water: '#4aa6d2', waterline: 40, sky: '#cdebf8', floor: '#bfe3ee' } },
   empty: { name: 'Empty', note: 'A plain colour behind everything.', lights: 'studio', grid: true, defaults: { color: '#5a5b61' } },

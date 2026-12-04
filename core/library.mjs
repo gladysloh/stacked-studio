@@ -6,11 +6,11 @@ import { mediaPath } from './media.mjs';
 import { paths, repoRoot } from './paths.mjs';
 import { layout } from './workspace.mjs';
 
-// The shot library (library/shots/*.yaml, public): angles, placements, poses, hands, lighting,
+// The shot library (shots/*.yaml, public): angles, placements, poses, hands, lighting,
 // surfaces, motion and framing, each with prompt wording, pitfalls and search terms. Examples are
 // private: any reference, board item or past-work item in clients/ tagged `shots: [<id>]`.
 
-const DIR = path.join(repoRoot, 'library', 'shots');
+const DIR = path.join(repoRoot, 'shots');
 let cache = null;
 
 export function loadLibrary() {

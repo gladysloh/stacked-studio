@@ -7,9 +7,9 @@ import { newId } from './ids.mjs';
 import { mediaPath } from './media.mjs';
 import { allProjects, layout } from './workspace.mjs';
 
-// Generation records: one YAML file per image/video version in projects/<p>/generations/<id>.yaml.
+// Generation records: one YAML file per image/video version in projects/<p>/_records/generations/<id>.yaml.
 // A record is written once and never edited; a change makes a new version that points at its parent.
-// Feedback and approvals go in projects/<p>/review.jsonl, append-only.
+// Feedback and approvals go in projects/<p>/_records/review.jsonl, append-only.
 
 export const REVIEW_ACTIONS = ['approve', 'reject', 'select', 'refine', 'submit', 'reset', 'comment', 'rate', 'like', 'pick', 'compare', 'save', 'check'];
 
@@ -31,7 +31,7 @@ export function writeGeneration(rec) {
 }
 
 // When the working deck renumbers its assets, projects/<p>/renumber.yaml maps old codes to new ones:
-//   { renumbers: [{ at: <iso date>, map: { APS008: APS007, ... }, ids: { <version id>: APS007 } }] }
+//   { renumbers: [{ at: <iso date>, map: { ABC008: ABC007, ... }, ids: { <version id>: ABC007 } }] }
 // Records stay as written; a version made before `at` is read with its code mapped (the original is
 // kept as deliverable_was). Several renumbers apply in order.
 function renumbersFor(file) {
@@ -147,7 +147,7 @@ export function withReview(g) {
       check: (() => {
         const c = mine.filter((e) => e.action === 'check' || (e.action === 'comment' && e.value?.check)).at(-1);
         if (!c) return null;
-        // Checks migrated from New Gen Studio were "pass"/"issues" with a list; new ones use the rubric.
+        // Checks imported from the earlier studio app were "pass"/"issues" with a list; new ones use the rubric.
         if (c.action === 'comment') return { at: c.at, author: c.author, verdict: c.value.check === 'pass' ? 'meets_brief' : 'needs_changes', summary: c.note, issues: c.value.issues ?? [], legacy: true };
         return { at: c.at, author: c.author, summary: c.note, ...c.value };
       })(),

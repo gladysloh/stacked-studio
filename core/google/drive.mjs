@@ -126,7 +126,7 @@ export async function ensureFolder(name, parentId) {
   return r.files?.[0] ?? createFolder(name, parentId);
 }
 
-/** Folder path like "Studio/2027-social/Approved" under a parent, created as needed. */
+/** Folder path like "Studio/summer-launch/Approved" under a parent, created as needed. */
 export async function ensurePath(parentId, rel) {
   let cur = { id: parentId };
   for (const part of String(rel).split('/').filter(Boolean)) cur = await ensureFolder(part, cur.id);

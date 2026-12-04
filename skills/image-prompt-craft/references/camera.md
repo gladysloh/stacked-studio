@@ -54,3 +54,9 @@ Change the camera deliberately between variants or storyboard beats: a wide esta
 - "Low angle, medium close-up, three-quarter, product right third, standing upright — "
 - "Overhead top-down, wide, flat lay, products evenly spaced — "
 - "Eye level, close-up, straight-on, centre-frame, shallow depth of field — "
+
+## More terms (use exactly as written)
+- **Height:** chest level (slightly below eye level, intimate) · balcony-level / rooftop vantage (high, not top-down).
+- **Position relative to a person:** over-the-shoulder · point-of-view · reverse angle · back-to-camera.
+- **Lens look:** anamorphic (horizontal stretch, oval bokeh) · fisheye (curved edges; never on products).
+- **Implied movement** (also the field to hand a video treatment per beat): push-in · pull-back · lateral tracking left/right · arc around the subject · tilt-up/down · slow dolly toward the subject · handheld wobble.

@@ -1,6 +1,6 @@
 ---
 name: deck-batch
-description: Make new images for several deliverables at once from the client's working deck — each with its own prompt and 1–3 variations chosen from its comments and feedback — with every prompt approved on one Prompt Review page, then all generated in parallel. Use when the person wants a round of assets done together ("do EPS002, EPS004 and EPS005", "everything in Working with open comments", "regenerate these four with the feedback").
+description: Make new images for several deliverables at once from the client's working deck — each with its own prompt and 1–3 variations chosen from its comments and feedback — with every prompt approved on one Prompt Review page, then all generated in parallel. Use when the person wants a round of assets done together ("do ABC002, ABC004 and ABC005", "everything in Working with open comments", "regenerate these four with the feedback").
 metadata:
   area: campaign
   version: "1.0.0"
@@ -27,7 +27,7 @@ Per code:
 5. **How many (`n`)**, from the feedback:
    - a clear, specific fix → `n: 1`;
    - an open direction ("try something warmer", "explore a lower angle") or no feedback on a new asset → `n: 2`, up to 3 if they asked for options.
-   - When two genuinely different prompts are wanted for one code, make two items with keys (`EPS005`, `EPS005-b`) instead of a bigger `n`.
+   - When two genuinely different prompts are wanted for one code, make two items with keys (`ABC005`, `ABC005-b`) instead of a bigger `n`.
 6. `feedback` = the comment(s) the item answers, in a line. `instruction` = the person's words.
 
 ## 3. Save and show — nothing is generated yet

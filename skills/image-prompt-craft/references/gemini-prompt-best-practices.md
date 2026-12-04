@@ -10,8 +10,8 @@ Sources: [Vertex AI image generation best practices](https://docs.cloud.google.c
 
 | Skill / scenario | Target prompt length | Why |
 |---|---|---|
-| **`/reference-to-concept`** (operator-supplied style ref in `references/`) | **<500 words**, structured | Reference is the spec; prompt adds direction. Rambling prose fights the reference — a structured spec doesn't. |
-| **`/concept-generator`** (no operator style ref — brief + brand + product cutouts) | **<500 words**, structured | No reference to anchor composition, so the model needs verbal spec. Same structure rules apply. |
+| **With a style reference** (operator-supplied style ref in `references/`) | **<500 words**, structured | Reference is the spec; prompt adds direction. Rambling prose fights the reference — a structured spec doesn't. |
+| **Without a style reference** (no operator style ref — brief + brand + product cutouts) | **<500 words**, structured | No reference to anchor composition, so the model needs verbal spec. Same structure rules apply. |
 | **Pro / Nano Banana 2 multi-product compositions** (gemini-3-pro-image-preview with 2+ product cutouts + scene ref) | **≤200 words** | Pro/Nano Banana 2 attention degrades hard after ~80–120 words. With multi-image input + branded label text, the first 200 words carry the spec; everything after is fuzz. Anything over 300 words is doing too much — split into a compositing workflow instead. See [When to stop generative](#when-to-stop-generative--composite-instead) below. |
 
 **Be direct. Structure over length.** An effective prompt names four dimensions, once each, without filler adjectives:
@@ -265,7 +265,7 @@ Real failure modes observed across iteration sessions, with the workaround that 
 
 **Evidence:** observed in the trio shot session — the long-label tube tube label cycled through ACITVE / ACTVIE / AVTIVE / ACIVTE / SMOOTHINGS / SMOOTHNING / CKEAM / CRENM across iterations whenever a parent shot was passed as style ref. Pure-prompt + product cutouts gave clean labels every time.
 
-**Workaround:** for text-sensitive iterations, pass ONLY product cutouts as `--product-ref` and describe everything else in the prompt. Do NOT pass the parent shot as `--style-ref`. If a deliverable lands with a typo, run `/retouch-image` with a delta like *"correct the [tube/jar/bottle] label so it reads '[exact canonical text]' clearly, no typos"* — non-destructive to composition.
+**Workaround:** for text-sensitive iterations, pass ONLY product cutouts as `product` inputs and describe everything else in the prompt. Do NOT pass the parent shot as `--style-ref`. If a deliverable lands with a typo, run `image_edit` with a delta like *"correct the [tube/jar/bottle] label so it reads '[exact canonical text]' clearly, no typos"* — non-destructive to composition.
 
 ### Dramatic camera angles need a visual anchor
 
@@ -275,7 +275,7 @@ Real failure modes observed across iteration sessions, with the workaround that 
 
 **Workaround:** use a visual anchor for dramatic camera angles. Three reliable paths, in order of preference:
 1. A prior generation that already nailed the angle, passed as style ref (when one exists)
-2. A 3D-rendered pose proxy (Blender flat-shaded scene at the target perspective, see plan: `/reference-pose`)
+2. A 3D-rendered pose proxy (Blender flat-shaded scene at the target perspective, see plan: a 3D pose render (`scene-3d` skill, then `layout-to-image`))
 3. A real photographic reference at the target angle, passed as style ref
 
 If none of those are available and the angle is critical, accept that text-only iteration won't get there and propose a different camera direction.
@@ -286,7 +286,7 @@ If none of those are available and the angle is critical, accept that text-only 
 
 **Evidence:** trio session — "the long-label tube behind cream jar on the glass" attempted across shots 14, 15, 16, 17. the long-label tube rendered as: stacked on cream jar's lid (15), floating beside cream jar (16), floating in mid-air (17). Never got clean "behind on same surface."
 
-**Workaround:** composite path is the only reliable solve. Generate each product solo at the target angle (single product per generation = Gemini commits cleanly), then layer with a generated background. See plan: `/composite-shot`. As a less-good fallback, position the products laterally (left/center/right) instead of front/back — Gemini handles horizontal spread cleanly even when it won't do depth.
+**Workaround:** composite path is the only reliable solve. Generate each product solo at the target angle (single product per generation = Gemini commits cleanly), then layer with a generated background. See plan: local compositing (see the `layout-to-image` skill). As a less-good fallback, position the products laterally (left/center/right) instead of front/back — Gemini handles horizontal spread cleanly even when it won't do depth.
 
 ### Glass-as-perspective-anchor coupling
 
@@ -294,7 +294,7 @@ If none of those are available and the angle is critical, accept that text-only 
 
 **Evidence:** trio session shot 19 (worm's-eye on visible glass shelf) → shot 20 (same prompt, glass removed). Camera angle softened from true -45° to moderate-low, even though the perspective instructions in the prompt were unchanged.
 
-**Workaround:** if you need both a dramatic angle AND no visible glass, generate the dramatic-angle-with-glass version first (shot 19's recipe), then `/retouch-image` to remove the glass edges from the rendered output. The retouch preserves the perspective Gemini already committed to. Trying to regenerate without the glass loses the angle.
+**Workaround:** if you need both a dramatic angle AND no visible glass, generate the dramatic-angle-with-glass version first (shot 19's recipe), then `image_edit` to remove the glass edges from the rendered output. The retouch preserves the perspective Gemini already committed to. Trying to regenerate without the glass loses the angle.
 
 ### Text rendering is good, not solved
 
@@ -305,7 +305,7 @@ If none of those are available and the angle is critical, accept that text-only 
 
 **Evidence:** trio session — the client's the long-label tube tube label rendered correctly only ~30% of the time, and only when generated with bare-prompt + cutouts (no style ref). Other the client products (Serum, cream jar) rendered correctly far more reliably.
 
-**Workaround:** track per-product text-rendering reliability in the client's `assess-guide.md` (see "Known generation quirks" section convention). For products that consistently misrender, default to: (1) bare-prompt + cutouts, never with style refs; (2) `/retouch-image` post-pass for any deliverable that goes to QA. Don't expect Gemini to render long the client-specific labels first-shot.
+**Workaround:** track per-product text-rendering reliability in the client's `brand/notes/` (see "Known generation quirks" section convention). For products that consistently misrender, default to: (1) bare-prompt + cutouts, never with style refs; (2) `image_edit` post-pass for any deliverable that goes to QA. Don't expect Gemini to render long the client-specific labels first-shot.
 
 ---
 

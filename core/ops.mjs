@@ -170,8 +170,8 @@ export const OPS = {
       items: z
         .array(
           z.object({
-            code: z.string().describe('Deliverable code, e.g. EPS005'),
-            key: z.string().optional().describe('Only when one code has two different prompts, e.g. EPS005-b'),
+            code: z.string().describe('Deliverable code, e.g. ABC005'),
+            key: z.string().optional().describe('Only when one code has two different prompts, e.g. ABC005-b'),
             feedback: z.string().optional().describe('The deck comment or remark this item answers'),
             based_on: z.string().optional().describe('The version whose prompt was changed, when regenerating'),
             edit_of: z.string().optional().describe('Only when the person asked for an edit: the version to edit (prompt = the edit instruction)'),
@@ -306,7 +306,7 @@ export const OPS = {
       addReview({ target: id, output, action, value: value ?? null, note: note ?? null });
       let drive = null;
       if (action in DECISIONS) {
-        // A version already saved to Drive moves to its status folder (03_Final, 02_Rejected, or back to working). Never blocks the review.
+        // A version already saved to Drive moves to its status folder (05_Final, 02_Rejected, or back to working). Never blocks the review.
         try {
           const { placeSaved } = await import('./google/studio-drive.mjs');
           drive = await placeSaved(id, output);
@@ -377,7 +377,7 @@ export const OPS = {
     },
     run: async ({ client, project, target, deck, redraw, only, cover, rebuild }) => {
       const c = resolveClient(client);
-      const { publishReviewDeck } = await import('./review-deck.mjs');
+      const { publishReviewDeck } = await import('./decks/review-deck.mjs');
       return publishReviewDeck(c, ensureProject(c, project, { create: false }), { deck, only, cover, rebuild, target, redraw });
     },
   },
@@ -476,7 +476,7 @@ export const OPS = {
 
   drive_save: {
     title: 'Save to Drive',
-    description: "Uploads an image to Google Drive — by default the client's folder under Studio/<project>/ — and records the Drive link in its history. Saving the same image twice returns the first upload. Usually for approved images.",
+    description: "Uploads an image to Google Drive — by default the project's status folder in the client's Drive folder (01_Generated … 05_Final) — and records the Drive link in its history. Saving the same image twice returns the first upload. Usually for approved images.",
     input: { id: z.string(), output: z.number().int().min(0).optional(), folder: z.string().optional().describe('A Drive folder link or id, instead of the client folder'), name: z.string().optional() },
     run: async ({ id, output = 0, folder, name }) => {
       const { saveToDrive } = await import('./google/studio-drive.mjs');
@@ -504,7 +504,7 @@ export const OPS = {
         const r = await importDeck(slug, d, { thumbnails });
         if (images) {
           const { exportPptx } = await import('./google/drive.mjs');
-          const { importPptx } = await import('./pptx.mjs');
+          const { importPptx } = await import('./decks/pptx.mjs');
           const { paths } = await import('./paths.mjs');
           const path = await import('node:path');
           const file = await exportPptx(d, path.join(paths().cache, 'decks', `${r.deck}.pptx`));
@@ -531,7 +531,7 @@ export const OPS = {
     input: { client: z.string(), file: z.string().describe('Path to the .pptx'), project: z.string().optional(), force: z.boolean().optional().describe('Import even if the file name doesn\'t match the working deck') },
     run: async ({ client, file, project, force }) => {
       const slug = resolveClient(client);
-      const { importPptx } = await import('./pptx.mjs');
+      const { importPptx } = await import('./decks/pptx.mjs');
       const r = importPptx(slug, file, { project, force });
       // A first draft of each asset's creative direction from what was filed (people's edits are kept).
       if (r.codes?.length) {
@@ -629,7 +629,7 @@ export const OPS = {
   moodboard_save: {
     title: 'Save a moodboard',
     description:
-      'Creates or extends a moodboard in research/<board>/board.yaml: each reference with its link, image, what to take from it, and the shot-library ids it shows. Image links are downloaded into the cache so they can be used as inputs (by sha). Returns `untagged` images: open each and tag it with reference_tag so the shot library learns from it. Leave out client to save without one. Research stays unverified context.',
+      'Creates or extends a moodboard in library/moodboards/<board>/board.yaml: each reference with its link, image, what to take from it, and the shot-library ids it shows. Image links are downloaded into the cache so they can be used as inputs (by sha). Returns `untagged` images: open each and tag it with reference_tag so the shot library learns from it. Leave out client to save without one. Research stays unverified context.',
     input: {
       client: z.string().optional(),
       name: z.string(),

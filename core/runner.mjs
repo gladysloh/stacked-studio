@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { detectAgents, STUDIO_BIN } from './agents.mjs';
+import { detectAgents, STUDIO_BIN } from './coding-agents.mjs';
 import { userConfig } from './config.mjs';
 import { appendJsonl, readJsonl } from './fsutil.mjs';
 import { newId } from './ids.mjs';

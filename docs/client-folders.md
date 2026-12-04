@@ -19,9 +19,9 @@ clients/<client>/
 ├── decks/             Google Slides decks: slide text, speaker notes, every comment thread
 ├── inbox/             New images waiting to be sorted (see below)
 └── projects/
-    └── <project>/                 One per brief, e.g. 2027-social-assets
+    └── <project>/                 One per brief, e.g. summer-launch
         ├── brief.md               The project brief
-        ├── references/<section>/  Mood and overview images shared by a section of the deck (e.g. "Gold series"), stored once
+        ├── references/<section>/  Mood and overview images shared by a section of the deck (e.g. "Hero series"), stored once
         ├── <CODE>-<name>/         One per deliverable, e.g. D01-night-serum-hero
         │   ├── brief.md           What this asset must say and show
         │   ├── references/        Inspiration from the deck (mood, lighting, overview)

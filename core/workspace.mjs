@@ -7,8 +7,8 @@ import { paths } from './paths.mjs';
 
 // Client and project folders: the source of truth, readable and editable by hand.
 //
-//   clients/<client>/client.yaml, brand.md, knowledge/, products/, references/, past-work/, research/, decks/
-//   clients/<client>/projects/<project>/project.yaml, brief.md, deliverables/, concepts/, generations/, review.jsonl
+// The full layout, and what each folder is for: docs/client-folders.md. Every path the code uses
+// should come from `layout` below rather than a string literal.
 //
 // Work without a client goes to clients/_scratch/projects/scratch/ with the same layout.
 

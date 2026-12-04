@@ -157,7 +157,7 @@ export function saveDirection(client, project, code, patch = {}, { by, note } = 
 
 /** Changes a group's shared direction. patch: any of codes, summary, direction, recurring, consistency, look, references. */
 export function saveGroupDirection(client, project, group, patch = {}, { by, note } = {}) {
-  if (!group) throw new StudioError('Name the group (the deck section, e.g. "GOLD SERIES").');
+  if (!group) throw new StudioError('Name the group (the deck section, e.g. "HERO SERIES").');
   const file = groupFile(client, project, group);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const doc = load(file);

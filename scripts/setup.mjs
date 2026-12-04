@@ -12,7 +12,7 @@ import '../core/quiet.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { agentNames, codexLinked, detectAgents, linkCodex } from '../core/agents.mjs';
+import { agentNames, codexLinked, detectAgents, linkCodex } from '../core/coding-agents.mjs';
 import { depsInstalled, markDepsInstalled } from '../core/deps.mjs';
 import { readJson, writeJsonAtomic } from '../core/fsutil.mjs';
 import { displayPath, osName, paths, repoRoot } from '../core/paths.mjs';

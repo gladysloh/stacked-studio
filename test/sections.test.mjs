@@ -44,10 +44,10 @@ test('saveSections replaces a source\'s earlier sections, and readable copies go
   const { slug, p, a, b } = await project();
   const { saveSections, readSections } = await import('../core/sections.mjs');
   saveSections(slug, p, [{ section: 'OLD NAME', codes: ['D01', 'D02', 'D03'], sha: a.sha, role: 'mood' }], 'deck-file');
-  saveSections(slug, p, [{ section: 'GOLD SERIES', codes: ['D01', 'D02'], sha: b.sha, role: 'mood' }], 'deck-file');
-  assert.deepEqual(readSections(slug, p).map((s) => s.name), ['GOLD SERIES']);
+  saveSections(slug, p, [{ section: 'HERO SERIES', codes: ['D01', 'D02'], sha: b.sha, role: 'mood' }], 'deck-file');
+  assert.deepEqual(readSections(slug, p).map((s) => s.name), ['HERO SERIES']);
   const { organiseClient } = await import('../core/organise.mjs');
   organiseClient(slug);
-  assert.ok(fs.existsSync(path.join(t.ws, 'clients', slug, 'projects', p, 'references', 'gold-series', 'mood-01.png')));
+  assert.ok(fs.existsSync(path.join(t.ws, 'clients', slug, 'projects', p, 'references', 'hero-series', 'mood-01.png')));
   assert.ok(fs.existsSync(path.join(t.ws, 'clients', slug, 'projects', p, 'D01-serum', 'deliverable.yaml')));
 });

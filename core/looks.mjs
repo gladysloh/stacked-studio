@@ -7,8 +7,8 @@ import { projectDir } from './workspace.mjs';
 // group of assets listed in applies_to, so they come out consistent. Used in prompts (generate) and
 // shown as swatches on the review deck.
 //
-//   name: Gold Series · sea and sky
-//   applies_to: [APS003, APS006]
+//   name: Hero Series · sea and sky
+//   applies_to: [ABC003, ABC006]
 //   light: Bright, hazy tropical sun from the upper left.
 //   sky:  { words: light blue, hex: "#A3CEE7" }
 //   sea:  { words: clear turquoise, hex: "#7DBCCD" }

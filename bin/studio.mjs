@@ -72,7 +72,6 @@ const HELP = `stacked-studio
   studio index [--rebuild] [--embed]
 
   studio media <tool> ['{"json": "args"}']  optional Python media tools (cutout, palette, ocr, ...)
-  studio migrate studio-data <path> [--dry-run]
   studio skills                             list skills and pipelines
   studio run <operation> ['{"json": "args"}']  call any operation directly (same as the MCP tools)
   studio mcp                                start the MCP server (used by Claude Code / Codex)
@@ -360,14 +359,6 @@ async function main() {
     case 'skills': {
       const { catalog } = await import('../core/skills.mjs');
       return out(catalog().map((s) => `${s.type === 'pipeline' ? '⇢' : '·'} ${s.name.padEnd(26)} ${s.description.split('. ')[0]}`).join('\n'));
-    }
-
-    case 'migrate': {
-      const [source, from] = pos;
-      if (source !== 'studio-data') throw new Error('Usage: studio migrate studio-data <path-to-studio-data> [--dry-run]');
-      const { migrateStudioData } = await import('../core/migrate-studio-data.mjs');
-      const r = await migrateStudioData(from, { dryRun: Boolean(opts['dry-run']) });
-      return out(r);
     }
 
     case 'stage': {

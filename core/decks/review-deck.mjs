@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { StudioError } from './errors.mjs';
-import { readJsonl, readYaml, writeYamlAtomic } from './fsutil.mjs';
-import { imageSize } from './imagesize.mjs';
-import { importFile, mediaPath, readMedia } from './media.mjs';
-import { effectiveDirection, readGroupDirection } from './directions.mjs';
-import { listLooks, lookForCode, lookSwatches } from './looks.mjs';
-import { readSections } from './sections.mjs';
+import { StudioError } from '../errors.mjs';
+import { readJsonl, readYaml, writeYamlAtomic } from '../fsutil.mjs';
+import { imageSize } from '../imagesize.mjs';
+import { importFile, mediaPath, readMedia } from '../media.mjs';
+import { effectiveDirection, readGroupDirection } from '../directions.mjs';
+import { listLooks, lookForCode, lookSwatches } from '../looks.mjs';
+import { readSections } from '../sections.mjs';
 import { buildPptx, emu } from './pptx-write.mjs';
-import { listGenerations, withReview } from './records.mjs';
-import { clientDir, layout, listDeliverables, readClient } from './workspace.mjs';
+import { listGenerations, withReview } from '../records.mjs';
+import { clientDir, layout, listDeliverables, readClient } from '../workspace.mjs';
 
 // The review deck: one slide per asset showing the current deck visual and every studio version in
 // order, with what changed, when, the model and the status, next to the brief and the open comments.
@@ -107,7 +107,7 @@ export function changesFor(meta, comments) {
 
 /**
  * A version's short label and note, from what the person asked for:
- * "APS003 Option 1 (slide 15 comments): rocks more realistic…" → "Option 1", "rocks more realistic…".
+ * "ABC003 Option 1 (slide 15 comments): rocks more realistic…" → "Option 1", "rocks more realistic…".
  */
 export function versionLabel(g) {
   const ins = String(g.instruction ?? '').replace(/^[A-Z]{2,4}\d{2,4}\s+/, '').replace(/^·\s*/, '');
@@ -339,7 +339,7 @@ export function thumbnailer() {
     if (cache.has(key)) return cache.get(key);
     let file = mediaPath(sha);
     if (!full) {
-      const { pyReady, runMedia } = await import('./py.mjs');
+      const { pyReady, runMedia } = await import('../py.mjs');
       if (pyReady()) {
         const t = await runMedia('thumbnail', { sha, max: 1400 });
         if (t.files?.[0]?.sha) file = mediaPath(t.files[0].sha);
@@ -1119,7 +1119,7 @@ export async function buildReviewDeck(client, project, { only, cover = null, mod
 
 /**
  * Asset codes renamed since this deck was last drawn (renumber.yaml entries it hasn't applied), as
- * section keys: { renames: { "asset:APS008": "asset:APS007" }, renumbers: [<at>…] }. Chains
+ * section keys: { renames: { "asset:ABC008": "asset:ABC007" }, renumbers: [<at>…] }. Chains
  * (A → B, then B → C) collapse to A → C. Only renumbers after `since` (when the deck was last drawn)
  * count: a deck drawn after a renumber already uses the new codes. A deck with no saved state adopts
  * slides by code instead.
@@ -1153,9 +1153,9 @@ export async function publishReviewDeck(client, project, { deck = null, only, co
   const LINK = target === 'team' ? 'team_review' : 'review_deck';
   const file = path.join(clientDir(client), 'projects', project, 'project.yaml');
   const proj = readYaml(file, {}) ?? {};
-  const { fileId } = await import('./google/api.mjs');
-  const { getFile, updateFile } = await import('./google/drive.mjs');
-  const { readOnlyFolders, projectFolder } = await import('./google/studio-drive.mjs');
+  const { fileId } = await import('../google/api.mjs');
+  const { getFile, updateFile } = await import('../google/drive.mjs');
+  const { readOnlyFolders, projectFolder } = await import('../google/studio-drive.mjs');
   const id = deck ? fileId(deck) : proj.links?.[LINK]?.id;
   only ??= proj.links?.[LINK]?.assets ?? undefined;
   if (!id) throw new StudioError(`Which Google Slides file should the ${target === 'team' ? 'team review' : 'draft'} deck go into?`, `Make an empty deck in the project's "06_Review Decks" folder on Drive and pass its link.`);

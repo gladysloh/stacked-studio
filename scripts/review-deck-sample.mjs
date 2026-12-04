@@ -25,8 +25,8 @@ const ws = await import('../core/workspace.mjs');
 const fsu = await import('../core/fsutil.mjs');
 const { runOp } = await import('../core/ops.mjs');
 const { listGenerations } = await import('../core/records.mjs');
-const { buildSections, loadImages } = await import('../core/review-deck.mjs');
-const { buildPptx } = await import('../core/pptx-write.mjs');
+const { buildSections, loadImages } = await import('../core/decks/review-deck.mjs');
+const { buildPptx } = await import('../core/decks/pptx-write.mjs');
 
 const client = ws.createClient('Sample Brand');
 const project = ws.ensureProject(client, 'Summer Launch');

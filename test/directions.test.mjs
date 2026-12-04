@@ -105,7 +105,7 @@ test('directions: ops round-trip (seed, save, get as text, approve)', async () =
 test('directions: the draft deck gets a group page, then one CONCEPT BOARD page per asset instead of A/B/C', async () => {
   const d = await import('../core/directions.mjs');
   const fsu = await import('../core/fsutil.mjs');
-  const { buildSections } = await import('../core/review-deck.mjs');
+  const { buildSections } = await import('../core/decks/review-deck.mjs');
   const { slug, p, dir } = await setup('Deckdir');
   // A/B/C directions are replaced by the one concept.
   const yf = path.join(dir, 'deliverable.yaml');

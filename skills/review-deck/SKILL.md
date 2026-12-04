@@ -11,7 +11,7 @@ metadata:
 
 Each project has a review deck: a Google Slides file in the project's Drive folder (`06_Review Decks`), separate from the client's working deck. The studio draws it from files (records, `deliverable.yaml`, looks, `project.yaml`), so to change what a slide says you change those files and run `review_deck`, never edit the slides by hand.
 
-The look is one plain template drawn by `core/review-deck.mjs`: white, one typeface, hairlines, 10 × 5.625 in. A sample with one of every slide type and made-up content: `docs/review-deck/sample.pptx` (rebuild it with `npm run sample:review-deck` after changing a layout). The layouts, as sketches: `references/slide-types.md`.
+The look is one plain template drawn by `core/decks/review-deck.mjs`: white, one typeface, hairlines, 10 × 5.625 in. A sample with one of every slide type and made-up content: `docs/review-deck/sample.pptx` (rebuild it with `npm run sample:review-deck` after changing a layout). The layouts, as sketches: `references/slide-types.md`.
 
 ## Updating: in place, comments stay
 
@@ -134,4 +134,4 @@ Show the person the points (a short table is fine) when you add them, so they ca
 
 ## A new slide layout
 
-When the person shows a mockup (often a slide they rearranged by hand), match it: read that slide's elements through the Slides API (positions, text) to get the sizes, then add or change a slide function in `core/review-deck.mjs`, with its data in `deliverable.yaml` rather than in code. Keep the header and footer the other slides use. Run `npm test`, rebuild the sample, update `references/slide-types.md`, then `review_deck`, and look at the result (page thumbnails from the Slides API) before saying it's done. Leave their mockup slide alone; they can delete it.
+When the person shows a mockup (often a slide they rearranged by hand), match it: read that slide's elements through the Slides API (positions, text) to get the sizes, then add or change a slide function in `core/decks/review-deck.mjs`, with its data in `deliverable.yaml` rather than in code. Keep the header and footer the other slides use. Run `npm test`, rebuild the sample, update `references/slide-types.md`, then `review_deck`, and look at the result (page thumbnails from the Slides API) before saying it's done. Leave their mockup slide alone; they can delete it.

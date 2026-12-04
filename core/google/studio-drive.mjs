@@ -13,7 +13,7 @@ import { downloadTo, ensurePath, findByName, getFile, indexClientDrive, updateFi
 // How the studio uses Drive:
 //   team.yaml  google.root_folder_id   the team's Shared Drive (or a folder in it)
 //   client.yaml links.drive_folder     each client's folder, made by `studio drive init <client>`
-//   saved images go to  <client folder>/<project name>/01_Generated (or 03_Final once approved)
+//   saved images go to  <client folder>/<project name>/<status folder> (01_Generated … 05_Final; see PROJECT_FOLDERS)
 
 const folderLink = (id) => `https://drive.google.com/drive/folders/${id}`;
 

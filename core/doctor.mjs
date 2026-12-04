@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { claudeLinked, codexLinked, detectAgents } from './agents.mjs';
+import { claudeLinked, codexLinked, detectAgents } from './coding-agents.mjs';
 import { teamConfig } from './config.mjs';
 import { depsInstalled } from './deps.mjs';
 import { isWritable } from './fsutil.mjs';

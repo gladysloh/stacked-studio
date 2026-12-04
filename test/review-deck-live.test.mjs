@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_VERSION, planDeck, sectionHash, slideRequests } from '../core/review-deck-live.mjs';
+import { LIVE_VERSION, planDeck, sectionHash, slideRequests } from '../core/decks/review-deck-live.mjs';
 
 const text = (t, o = {}) => ({ type: 'text', x: 0, y: 0, w: 100, h: 50, text: t, size: 8, color: '1A1A1A', ...o });
 const sec = (key, ...slides) => ({ key, slides: slides.map((elements) => ({ background: 'FFFFFF', elements })) });
@@ -55,16 +55,16 @@ test('slide requests: text styles per paragraph, shapes with fill, images only w
 });
 
 test('first update adopts the old slides by asset code', async () => {
-  const { adoptSlides } = await import('../core/review-deck-live.mjs');
+  const { adoptSlides } = await import('../core/decks/review-deck-live.mjs');
   const t = (x) => ({ shape: { text: { textElements: [{ textRun: { content: x } }] } } });
   const a = adoptSlides([
     { objectId: 'c', pageElements: [t('Project'), t('Client · Review deck')] },
     { objectId: 'o', pageElements: [t('Overview')] },
-    { objectId: 'a1', pageElements: [t('APS011'), t('GOLD SERIES')] },
-    { objectId: 'a2', pageElements: [t('APS011')] },
+    { objectId: 'a1', pageElements: [t('ABC011'), t('HERO SERIES')] },
+    { objectId: 'a2', pageElements: [t('ABC011')] },
     { objectId: 'x', pageElements: [t('notes')] },
   ]);
-  assert.deepEqual(a, { cover: ['c'], overview: ['o'], 'asset:APS011': ['a1', 'a2'] });
+  assert.deepEqual(a, { cover: ['c'], overview: ['o'], 'asset:ABC011': ['a1', 'a2'] });
 });
 
 test('a section whose slides were overwritten is redrawn even if its content is the same', () => {
@@ -77,7 +77,7 @@ test('a section whose slides were overwritten is redrawn even if its content is 
 });
 
 test('element ids are stable, so unchanged elements are skipped on redraw', async () => {
-  const { elementIds } = await import('../core/review-deck-live.mjs');
+  const { elementIds } = await import('../core/decks/review-deck-live.mjs');
   const slide = { elements: [text('A'), { type: 'image', sha: 's1', x: 0, y: 0, w: 1, h: 1 }, text('A')] };
   const a = elementIds('pg', slide);
   assert.deepEqual(a, elementIds('pg', slide));
@@ -110,7 +110,7 @@ test('deck renames come from renumber.yaml, collapse chains, and are applied onc
   const ws = await import('../core/workspace.mjs');
   const fsu = await import('../core/fsutil.mjs');
   const path = await import('node:path');
-  const { deckRenames } = await import('../core/review-deck.mjs');
+  const { deckRenames } = await import('../core/decks/review-deck.mjs');
   const slug = ws.createClient('Renameco');
   const p = ws.ensureProject(slug, 'Spring');
   fsu.writeYamlAtomic(path.join(t.ws, 'clients', slug, 'projects', p, 'renumber.yaml'), {

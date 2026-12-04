@@ -35,7 +35,7 @@ Creative work is not a line. Don't push anyone through research, a brief or conc
 | "Is this good?", "check it against the brief" | `creative-qa` |
 | Brand guidelines or a deck to learn from | `brand-profile-extraction` |
 | A Google Slides deck to bring in or re-sync | `deck_import`, then `brand-profile-extraction` or `brief-intake` |
-| Several deliverables at once from the working deck ("do EPS002, EPS004, EPS005") | pipeline `deck-batch` |
+| Several deliverables at once from the working deck ("do ABC002, ABC004, ABC005") | pipeline `deck-batch` |
 | A shot list or batch in a Google Sheet | pipeline `sheet-batch` |
 | "Save it to Drive" | `drive_save` (after the person approves) |
 

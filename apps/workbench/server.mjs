@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasCookie, hostOriginError, openFolder, openInBrowser, readJson, readRaw as readRawBody, sendJson } from '../shared/http.mjs';
 import { compare } from '../../core/generate.mjs';
 import { runOp, summarize } from '../../core/ops.mjs';
 import { mediaPath, MIME } from '../../core/media.mjs';
@@ -44,44 +44,15 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
   let studio3d = null; // the 3D Studio server, once someone opens it
   const token = crypto.randomBytes(24).toString('base64url');
   let actual = port;
-  const hosts = () => [`127.0.0.1:${actual}`, `localhost:${actual}`];
-
-  const send = (res, status, body) => {
-    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  const readBody = (req) =>
-    new Promise((resolve, reject) => {
-      let data = '';
-      req.on('data', (c) => {
-        data += c;
-        if (data.length > 1_000_000) reject(new Error('Too large.'));
-      });
-      req.on('end', () => {
-        try {
-          resolve(data ? JSON.parse(data) : {});
-        } catch {
-          reject(new Error('Bad request.'));
-        }
-      });
-    });
-  const readRaw = (req, limit = 40 * 1024 * 1024) =>
-    new Promise((resolve, reject) => {
-      const chunks = [];
-      let size = 0;
-      req.on('data', (c) => {
-        size += c.length;
-        if (size > limit) reject(new Error('That file is larger than 40 MB.'));
-        else chunks.push(c);
-      });
-      req.on('end', () => resolve(Buffer.concat(chunks)));
-    });
+  const send = sendJson;
+  const readBody = (req) => readJson(req);
+  const readRaw = (req, limit = 40 * 1024 * 1024) => readRawBody(req, limit, 'That file is larger than 40 MB.');
   const client = (c) => (c === SCRATCH ? SCRATCH : resolveClient(c));
   const meta = () => {
     const s = spendSummary(1);
     return { agent: pickAgent()?.label ?? null, providers: listProviders().filter((p) => p.ready && p.id !== 'test').map((p) => p.label), spent_today: Number(s.today.toFixed(2)), daily_cap: s.cap, runs: runner.list() };
   };
-  const cookieOk = (req) => (req.headers.cookie || '').split(';').some((c) => c.trim() === `ss_session=${token}`);
+  const cookieOk = (req) => hasCookie(req, 'ss_session', token);
 
   async function api(req, res, url) {
     const parts = url.pathname.split('/').filter(Boolean).slice(1);
@@ -137,9 +108,8 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
       const b = await readBody(req);
       const base = clientDir(client(b.client));
       const target = path.resolve(base, String(b.sub ?? ''));
-      if (!target.startsWith(base) || !fs.existsSync(target)) return send(res, 400, { error: 'No such folder.' });
-      const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
-      spawn(opener, [target], { stdio: 'ignore', detached: true }).unref();
+      if ((target !== base && !target.startsWith(base + path.sep)) || !fs.existsSync(target)) return send(res, 400, { error: 'No such folder.' });
+      openFolder(target);
       return send(res, 200, { opened: path.relative(path.dirname(base), target) });
     }
     if (m === 'GET' && parts[0] === 'image' && parts[1]) {
@@ -190,8 +160,8 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (!hosts().includes(req.headers.host)) return send(res, 403, { error: 'Wrong host.' });
-      if (req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, { error: 'Wrong origin.' });
+      const bad = hostOriginError(req, actual);
+      if (bad) return send(res, 403, { error: bad });
       if (url.pathname === '/login') {
         if (url.searchParams.get('t') !== token) return send(res, 403, { error: 'This link has expired. Run studio ui again.' });
         // ?to=image/<id> opens a page straight away (only Workbench routes are allowed).
@@ -228,12 +198,7 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
   actual = server.address().port;
   const link = `http://127.0.0.1:${actual}/login?t=${token}`;
   if (!quiet) console.log(`Workbench: ${link}\nKeep this window open. Ctrl+C to stop.`);
-  if (open) {
-    const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
-    try {
-      spawn(opener, [link], { stdio: 'ignore', detached: true, shell: process.platform === 'win32' }).unref();
-    } catch {}
-  }
+  if (open) openInBrowser(link);
   return { server, port: actual, link, token, runner, close: async () => {
       if (studio3d) await (await studio3d.catch(() => null))?.close();
       await new Promise((r) => server.close(r));

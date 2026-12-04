@@ -1,6 +1,6 @@
 # Composite workflow — building hard group shots by separation + assembly
 
-Single-pass Gemini one-shots scene + products: one prompt, one image with everything in it. For hard multi-product group shots that approach drifts — product/label fidelity degrades roll-to-roll and the scene keeps changing under you. The honest fix is to **stop one-shotting**: generate the background and the products as separate passes, then assemble them. This file is the methodology; the assembly tool is `/composite-shot`.
+Single-pass Gemini one-shots scene + products: one prompt, one image with everything in it. For hard multi-product group shots that approach drifts — product/label fidelity degrades roll-to-roll and the scene keeps changing under you. The honest fix is to **stop one-shotting**: generate the background and the products as separate passes, then assemble them. This file is the methodology; the assembly tool is local compositing (see the `layout-to-image` skill).
 
 This is craft, not a client rule — it applies to any brand. Client-specific application (which SKUs are fragile, palette guardrails) lives in the client's `knowledge/` notes.
 
@@ -29,32 +29,32 @@ Two **independent** choices — mix freely per shot:
 
 ## 3. Practices that make the seams disappear
 
-- **Colour-match the product pass to the background.** Render the separated products in a scene whose colour/temperature matches the destination background — *not* a neutral/white box. Then highlights, shadow direction, and warmth already agree and the comp doesn't read as "stickered". (If solos were rendered against mismatched palettes, fix on the assembled output with a `/retouch-image` "unify warmth" delta, or re-render the solos — see `/composite-shot` failure modes.)
-- **Compose first as a cutout layout.** Decide the arrangement as a flat cutout layout (a `references/refN.png`) *before* rendering any scene. This is the layout spec the rest of the workflow targets — and the same layout drives `/composite-shot`'s per-product X/Y/scale/z.
+- **Colour-match the product pass to the background.** Render the separated products in a scene whose colour/temperature matches the destination background — *not* a neutral/white box. Then highlights, shadow direction, and warmth already agree and the comp doesn't read as "stickered". (If solos were rendered against mismatched palettes, fix on the assembled output with a `image_edit` "unify warmth" delta, or re-render the solos — see local compositing (see the `layout-to-image` skill) failure modes.)
+- **Compose first as a cutout layout.** Decide the arrangement as a flat cutout layout (a `references/refN.png`) *before* rendering any scene. This is the layout spec the rest of the workflow targets — and the same layout drives local compositing (see the `layout-to-image` skill)'s per-product X/Y/scale/z.
 - **Keep decorative elements out of the product render.** Ribbons, props, festive dressing → add at assembly time, not baked into the product pass. The product pass should be products + lighting only, clean.
-- **Lock the arrangement, then change the camera angle by prompt.** Once a composition is approved, shift viewpoint (low angle, top-down) with a prompt delta rather than re-rolling the whole layout — landing the arrangement is the expensive part, angle is cheap. `/reference-pose` can supply a synthetic perspective anchor.
-- **Comp-time finishing.** Small highlights — a sparkle/glint on a hero product, a contact shadow — added at assembly sell the light interaction. `/composite-shot` does contact shadows; `/retouch-image` does glints/warmth the compositor can't.
+- **Lock the arrangement, then change the camera angle by prompt.** Once a composition is approved, shift viewpoint (low angle, top-down) with a prompt delta rather than re-rolling the whole layout — landing the arrangement is the expensive part, angle is cheap. a 3D pose render (`scene-3d` skill, then `layout-to-image`) can supply a synthetic perspective anchor.
+- **Comp-time finishing.** Small highlights — a sparkle/glint on a hero product, a contact shadow — added at assembly sell the light interaction. local compositing (see the `layout-to-image` skill) does contact shadows; `image_edit` does glints/warmth the compositor can't.
 
 ## 4. Tooling map
 
 | Step | Tool |
 |---|---|
-| Background pass (locked empty stage, or generated backdrop) | `/generate-image-gemini` (concept or atomic) |
-| Product passes (per-product / per-cluster / per-row solos, colour-matched) | `/generate-image-gemini`, brought to "approved" via `/iterate-shot` + `/tweak-prompt` |
-| Products-first background (generate bg *around* placed products) | `/generate-image-gemini` with the placed-product composition as reference |
-| Camera-angle anchor | `/reference-pose` |
-| Assemble (layer solos + backdrop, explicit X/Y/scale/z/shadow) | `/composite-shot` |
-| Clean the assembled output (unify warmth, glints, fringe) | `/retouch-image` |
-| Verify labels survived layering | `/typo-watch` |
+| Background pass (locked empty stage, or generated backdrop) | `image_generate` (concept or atomic) |
+| Product passes (per-product / per-cluster / per-row solos, colour-matched) | `image_generate`, brought to "approved" via `image_edit` and regenerate |
+| Products-first background (generate bg *around* placed products) | `image_generate` with the placed-product composition as reference |
+| Camera-angle anchor | a 3D pose render (`scene-3d` skill, then `layout-to-image`) |
+| Assemble (layer solos + backdrop, explicit X/Y/scale/z/shadow) | local compositing (see the `layout-to-image` skill) |
+| Clean the assembled output (unify warmth, glints, fringe) | `image_edit` |
+| Verify labels survived layering | `qa_basics` + a label check (`creative-qa`) |
 
 ## 5. End-to-end (background-first, per-cluster example)
 
-1. Generate and approve the empty stage (`/generate-image-gemini`).
+1. Generate and approve the empty stage (`image_generate`).
 2. Build the cutout layout (`references/refN.png`) — the target arrangement.
-3. Render each product cluster as a solo pass in a colour-matched scene; bring each to approved (`/iterate-shot`).
-4. Assemble: solos + the empty stage as `canvas.background`, per-cluster X/Y/scale/z from the layout (`/composite-shot`).
-5. Finish: contact shadows in the layout; `/retouch-image` for glints/warmth unification.
-6. `/typo-watch` the final.
+3. Render each product cluster as a solo pass in a colour-matched scene; bring each to approved (`image_edit`).
+4. Assemble: solos + the empty stage as `canvas.background`, per-cluster X/Y/scale/z from the layout (local compositing (see the `layout-to-image` skill)).
+5. Finish: contact shadows in the layout; `image_edit` for glints/warmth unification.
+6. `qa_basics` + a label check (`creative-qa`) the final.
 
 Products-first swaps steps 1–2: place products first, then generate the background fitted around that composition, then assemble (or in-paint).
 

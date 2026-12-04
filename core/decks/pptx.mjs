@@ -2,12 +2,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { StudioError } from './errors.mjs';
-import { readYaml, writeFileAtomic, writeYamlAtomic } from './fsutil.mjs';
-import { putMedia } from './media.mjs';
-import { which } from './paths.mjs';
-import { deliverableDir, layout, listDeliverables, listProjects } from './workspace.mjs';
-import * as sectionsMod from './sections.mjs';
+import { StudioError } from '../errors.mjs';
+import { readYaml, writeFileAtomic, writeYamlAtomic } from '../fsutil.mjs';
+import { putMedia } from '../media.mjs';
+import { which } from '../paths.mjs';
+import { deliverableDir, layout, listDeliverables, listProjects } from '../workspace.mjs';
+import * as sectionsMod from '../sections.mjs';
 const await_sections = () => sectionsMod;
 
 // Reads a deck downloaded from Google Slides as PowerPoint (.pptx): the text, shapes and original

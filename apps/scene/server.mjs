@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasCookie, hostOriginError, openInBrowser, readRaw as readRawBody, sendFile as sendFileBase, sendJson } from '../shared/http.mjs';
 import YAML from 'yaml';
 import { paths } from '../../core/paths.mjs';
 
@@ -230,7 +230,7 @@ function writeAtomic(file, data) {
 }
 
 export async function startScene({ folders = [], asset = null, port = 4323, host = '127.0.0.1', open = true, quiet = false, workspace = paths().workspace } = {}) {
-  // a positional argument can be an asset code (APS025), an asset folder, or a folder of GLBs
+  // a positional argument can be an asset code (ABC025), an asset folder, or a folder of GLBs
   let current = null;
   const extra = [];
   for (const f of [asset, ...folders].filter(Boolean)) {
@@ -251,39 +251,18 @@ export async function startScene({ folders = [], asset = null, port = 4323, host
 
   const token = crypto.randomBytes(24).toString('base64url');
   let actual = port;
-  const hosts = () => [`127.0.0.1:${actual}`, `localhost:${actual}`];
-  const send = (res, status, body) => {
-    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  const sendFile = (res, file) => {
-    if (!fs.existsSync(file)) return send(res, 404, { error: 'Not found.' });
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-    fs.createReadStream(file).pipe(res);
-  };
-  const readRaw = (req, limit) =>
-    new Promise((resolve, reject) => {
-      const parts = [];
-      let n = 0;
-      req.on('data', (c) => {
-        n += c.length;
-        if (n > limit) {
-          reject(new Error('Too large.'));
-          req.destroy();
-        } else parts.push(c);
-      });
-      req.on('end', () => resolve(Buffer.concat(parts)));
-      req.on('error', reject);
-    });
+  const send = sendJson;
+  const sendFile = (res, file) => sendFileBase(res, file, TYPES);
+  const readRaw = (req, limit) => readRawBody(req, limit);
   // one cookie per port: browsers share cookies across ports, and the Workbench may run a second studio
   const cookieName = () => `ss_scene_${actual}`;
-  const cookieOk = (req) => (req.headers.cookie || '').split(';').some((c) => c.trim() === `${cookieName()}=${token}`);
+  const cookieOk = (req) => hasCookie(req, cookieName(), token);
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (!hosts().includes(req.headers.host)) return send(res, 403, { error: 'Wrong host.' });
-      if (req.headers.origin && !hosts().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, { error: 'Wrong origin.' });
+      const bad = hostOriginError(req, actual);
+      if (bad) return send(res, 403, { error: bad });
       if (url.pathname === '/login') {
         if (url.searchParams.get('t') !== token) return send(res, 403, { error: 'This link has expired. Run studio scene again.' });
         const want = url.searchParams.get('d');
@@ -402,12 +381,7 @@ export async function startScene({ folders = [], asset = null, port = 4323, host
     const d = current && deliverable(current);
     console.log(`Scene editor: ${link}\n${d ? `Asset ${d.code}: the set is saved to ${path.relative(process.cwd(), path.join(d.dir, '3d', 'scene.json'))}` : 'Pick an asset in the editor to save its set.'}\nKeep this window open. Ctrl+C to stop.`);
   }
-  if (open) {
-    const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
-    try {
-      spawn(opener, [link], { stdio: 'ignore', detached: true, shell: process.platform === 'win32' }).unref();
-    } catch {}
-  }
+  if (open) openInBrowser(link);
   // a link straight to one asset's studio (the Workbench's "3D Studio" button)
   const urlFor = (dir) => `${link}&d=${idOf(dir)}`;
   return { server, port: actual, link, token, current, urlFor, close: () => new Promise((r) => server.close(r)) };

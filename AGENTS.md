@@ -70,7 +70,7 @@ Real providers cost money: roughly $0.04–0.15 per image, and more at 4K. Explo
 1. **This repo is public.** Never put client names, briefs, brand material, images, keys or personal paths into tracked files. Run `npm run check:private` before any commit; it must print `check-private: clean`.
 2. **One core.** Every operation lives in `core/ops.mjs` and is shared by the MCP server, the CLI and the Workbench. Every model or API call goes through `core/providers/`. Python (`py/`) only does local media work: it never calls model APIs, and Node stores what it produces.
 3. **Adding a provider:** write a module in `core/providers/` and add it to `PROVIDERS` in `core/providers/index.mjs`. Nothing else changes.
-4. **Adding to the shot library:** an entry in `library/shots/<category>.yaml` (unique `id`, short concrete `prompt`, `search` terms). Example images never go in the repo: they're tagged references in client folders.
+4. **Adding to the shot library:** an entry in `shots/<category>.yaml` (unique `id`, short concrete `prompt`, `search` terms). Example images never go in the repo: they're tagged references in client folders.
 5. **Adding a capability:** a skill folder in `skills/` (or `pipelines/` for chains), with `name`, `description` and `metadata.area` and `metadata.tools`. Prefer a skill over a new tool. Add a tool only when an agent can't do the job with the existing ones.
 6. **Tests never make paid calls.** They use the test provider and fake servers: `npm test` and `cd py && uv run --group dev pytest`.
 7. Ask before pushing, publishing, adding a dependency, or anything that costs money. Commit only when asked.

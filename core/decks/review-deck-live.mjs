@@ -47,7 +47,7 @@ export function planDeck(sections, state, existingIds, { dirty = [], renames = {
   const steps = [];
   const unchanged = [];
   const seen = new Set();
-  // A renamed asset (renumber.yaml: APS008 → APS007) keeps its slides, so comments stay on them.
+  // A renamed asset (renumber.yaml: ABC008 → ABC007) keeps its slides, so comments stay on them.
   // A key that was renamed away no longer owns its old slides, even if a new asset now has that code.
   const from = Object.fromEntries(Object.entries(renames).map(([o, n]) => [n, o]));
   const owner = (key) => (from[key] && saved[from[key]] ? from[key] : renames[key] ? null : key);
@@ -216,7 +216,7 @@ export function slideRequests(page, slide, urls, { skip = new Set(), skipIdx = n
 
 const textOfEl = (e) => (e.shape?.text?.textElements ?? []).map((t) => t.textRun?.content ?? '').join('').trim();
 
-/** Old generated slides by section key: { cover: [id], overview: [ids], "asset:APS011": [ids] }. */
+/** Old generated slides by section key: { cover: [id], overview: [ids], "asset:ABC011": [ids] }. */
 export function adoptSlides(slides) {
   const out = {};
   slides.forEach((sl, i) => {
@@ -242,7 +242,7 @@ async function tagUntagged(todo, byId, skipSlide) {
       if (untagged.length && wanted.length) jobs.push({ untagged, wanted });
     });
   if (!jobs.length) return;
-  const { pyReady, runMedia } = await import('./py.mjs');
+  const { pyReady, runMedia } = await import('../py.mjs');
   if (!pyReady()) return;
   const os = await import('node:os');
   const fs = await import('node:fs');
@@ -288,7 +288,7 @@ async function tagUntagged(todo, byId, skipSlide) {
 }
 
 async function api() {
-  const { gfetch, hosts } = await import('./google/api.mjs');
+  const { gfetch, hosts } = await import('../google/api.mjs');
   const batch = async (id, requests) => {
     for (let i = 0; i < requests.length; i += 400) {
       await gfetch(`${hosts().slides}/presentations/${id}:batchUpdate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ requests: requests.slice(i, i + 400) }) });

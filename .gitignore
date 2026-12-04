@@ -9,7 +9,13 @@ node_modules/
 /clients/
 /team/
 /.cache/
+# Canonical image store (by hash). Private data, not a cache: never delete.
+/media/
 *.zip
+
+# Stray write probes and Blender autosave backups.
+.probe-*
+*.blend1
 
 # Private notes and the private-name list used by check-private.
 .internal/

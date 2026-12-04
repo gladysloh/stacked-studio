@@ -90,7 +90,7 @@ export async function importDeck(client, ref, { thumbnails = false } = {}) {
   }
 
   const raw = await fetchComments(id);
-  // Comments migrated from New Gen Studio keep Google's id in source_id.
+  // Comments imported from the earlier studio app keep Google's id in source_id.
   const previous = new Map(readJsonl(path.join(dir, 'comments.jsonl')).map((c) => [c.source_id ?? c.id, c]));
   const byPage = new Map(slides.map((s) => [s.page_id, s]));
   const comments = raw.map((c) => {

@@ -114,7 +114,7 @@ export function saveBatch({ client, project, id, title, items = [], remove = [],
   }
   const keys = b.items.map((i) => i.key);
   const dup = keys.find((k, i) => keys.indexOf(k) !== i);
-  if (dup) throw new StudioError(`Two items share the key ${dup}.`, 'Give one of them its own key, e.g. EPS005-b.');
+  if (dup) throw new StudioError(`Two items share the key ${dup}.`, 'Give one of them its own key, e.g. ABC005-b.');
   const edited = before !== JSON.stringify(b.items) + b.provider + b.model + b.size;
   if (approve) {
     b.status = 'approved';
@@ -231,7 +231,7 @@ async function syncInBackground(client, project, id, codes) {
   const proj = readYaml(path.join(layout.records(client, project), '..', 'project.yaml'), {}) ?? {};
   if (proj.links?.review_deck) {
     try {
-      const { publishReviewDeck } = await import('./review-deck.mjs');
+      const { publishReviewDeck } = await import('./decks/review-deck.mjs');
       await publishReviewDeck(client, project, { redraw: codes });
       out.deck = { redrawn: codes };
     } catch (err) {

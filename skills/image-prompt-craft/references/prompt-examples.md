@@ -1,6 +1,6 @@
 # Prompt examples — external corpus
 
-Curated prompts collected from the wild — Midjourney showcases, Gemini showcases, SD/Flux galleries, articles on prompt engineering. Used as reference material by `/concept-generator` and `/reference-to-concept` Phase 1 ("Write the prompt") for compositional inspiration.
+Curated prompts collected from the wild — Midjourney showcases, Gemini showcases, SD/Flux galleries, articles on prompt engineering. Used as reference material when writing a prompt for compositional inspiration.
 
 This is **not** a template library — entries are real prompts written for specific deliverables, kept verbatim. The agent reads them as canonical examples ("this is what good looks like for this composition / lighting / camera setup") and adapts the patterns for the active brief, never copy-pastes.
 
@@ -198,4 +198,4 @@ The technique is essentially Newton's method for image generation: iterate small
 
 - Pro tier (`gemini-3-pro-image-preview`) follows relative-delta language much more reliably than Flash. The pattern works on Flash but tends to need 2–3× as many iterations. Default to Pro when iteration cost is acceptable.
 - Always parent on the *previous result* in the chain, not on the original target reference. The chain converges; restarting from the original target restarts the fight with the reference's prior.
-- Stop-loss: if 3+ relative-delta iterations haven't moved the result, the property may not be controllable via text alone — escalate to `/composite-shot` or accept that some other property has to change to make the desired one possible (e.g., camera angle reposition).
+- Stop-loss: if 3+ relative-delta iterations haven't moved the result, the property may not be controllable via text alone — escalate to local compositing (see the `layout-to-image` skill) or accept that some other property has to change to make the desired one possible (e.g., camera angle reposition).

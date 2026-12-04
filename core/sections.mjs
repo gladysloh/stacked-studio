@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readYaml, slugify, writeYamlAtomic } from './fsutil.mjs';
 import { layout, listDeliverables, projectDir } from './workspace.mjs';
 
-// Sections: a deck groups deliverables under a title ("GOLD SERIES") with shared mood and overview
+// Sections: a deck groups deliverables under a title ("HERO SERIES") with shared mood and overview
 // slides. Those images belong to the section, not to each deliverable, so they're stored once in
 // projects/<p>/sections.yaml and shown with every deliverable in the section. Readable copies go in
 // projects/<p>/references/<section>/.

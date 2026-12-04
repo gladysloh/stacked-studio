@@ -98,7 +98,6 @@ Name shots precisely with the **shot library**. `shot_library` (query or categor
 
 Deeper notes from production work:
 - [gemini-prompt-best-practices.md](references/gemini-prompt-best-practices.md) — what Nano Banana honours and ignores, product-label limits, tested openers and negatives.
-- [camera-and-framing.md](references/camera-and-framing.md) — shot vocabulary that the model reliably follows.
 - [style-analysis.md](references/style-analysis.md) — turning a style reference into prompt language.
 - [prompt-examples.md](references/prompt-examples.md) — annotated prompts that worked, and why.
 - [composite-workflow.md](references/composite-workflow.md) — when to build a shot in passes (backdrop, then products) instead of one prompt.
