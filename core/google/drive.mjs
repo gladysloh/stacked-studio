@@ -101,6 +101,14 @@ export async function fetchFile(ref) {
   return { drive_id: meta.id, name: meta.name, sha: m.sha, mime, file: m.file, width: m.width ?? null, height: m.height ?? null, cached: false };
 }
 
+/** A Google Slides file exported as PowerPoint, written to dest (images, layout and text, for deck import). */
+export async function exportPptx(ref, dest) {
+  const res = await gfetch(`${hosts().drive}/files/${fileId(ref)}/export?mimeType=${encodeURIComponent('application/vnd.openxmlformats-officedocument.presentationml.presentation')}`, { raw: true });
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  writeFileAtomic(dest, Buffer.from(await res.arrayBuffer()));
+  return dest;
+}
+
 /** Drive id for a hash we've fetched or saved before, if any. */
 export function driveIdFor(sha) {
   const known = readJson(fetchedFile(), {}) ?? {};

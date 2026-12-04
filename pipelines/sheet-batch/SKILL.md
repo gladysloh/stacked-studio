@@ -13,4 +13,5 @@ metadata:
 2. **Cost check first:** rows × variations × price (about $0.04–0.15 per image). Get a yes before starting. Start with 2–3 rows so the person can check the direction.
 3. Per row: `client_context` (query: the row's product and description), write the prompt (`image-prompt-craft`, `product-shot` for products), `image_generate` with `deliverable` = the row's code, `aspect` from the row, and `request_id` = `<sheet id>:<row>` so a rerun never pays twice.
 4. Write back only to the columns the person agreed to: `sheet_write` with e.g. `Status = "Made v1"` and the image id, or the Drive link after `drive_save`.
+   For many rows, put them in one batch instead (`batch_save` with one item per row, key = the row's code, approve, then `image_batch`): they run in parallel and a rerun only makes the rows not done yet.
 5. End with a short summary: rows done, rows that failed and why, total cost.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { repo, tempStudio } from './helpers.mjs';
@@ -77,4 +78,42 @@ test('a failed agent run shows its message', async () => {
   const r = await waitRun((await post('/api/runs', { kind: 'new', text: 'fail please' })).id);
   assert.equal(r.status, 'failed');
   assert.match(r.message, /Could not do it/);
+});
+
+test('statuses through the Workbench: select, refine, final, reject and reset; regenerate runs; the deck route asks for a deck first', async () => {
+  const done = await waitRun((await post('/api/runs', { kind: 'new', text: 'a jar on linen', n: 2 })).id);
+  const id = done.images[0];
+  const set = (output, action) => post('/api/review', { id, output, action });
+  assert.equal((await set(0, 'select')).outputs[0].status, 'selected');
+  assert.equal((await set(0, 'refine')).outputs[0].status, 'refine');
+  assert.equal((await set(1, 'reject')).outputs[1].status, 'rejected');
+  assert.equal((await set(1, 'reset')).outputs[1].status, 'new');
+  assert.equal((await set(0, 'approve')).outputs[0].status, 'approved');
+
+  const regen = await waitRun((await post('/api/runs', { kind: 'regenerate', text: 'blue nozzle', id, output: 0 })).id);
+  assert.equal(regen.status, 'done', regen.message);
+
+  const ws = await import('../core/workspace.mjs');
+  const slug = ws.createClient('Deckco');
+  ws.ensureProject(slug, 'Spring');
+  const res = await fetch(`${base()}/api/deck`, { method: 'POST', headers: { cookie: cookie(), 'content-type': 'application/json', origin: base() }, body: JSON.stringify({ client: slug, project: 'spring', target: 'team', codes: ['A01'] }) });
+  const body = await res.json();
+  assert.notEqual(res.status, 200);
+  assert.match(body.error, /team review deck/);
+});
+
+test('3D Studio button: a login link straight to the asset; unknown assets refused', async () => {
+  const dir = path.join(process.env.STACKED_WORKSPACE, 'clients/acme/projects/spring/A01-hero');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'deliverable.yaml'), 'code: A01\n');
+  fs.writeFileSync(path.join(process.env.STACKED_WORKSPACE, 'clients/acme/client.yaml'), 'name: Acme\n');
+  const r = await post('/api/studio3d', { client: 'acme', project: 'spring', code: 'A01' });
+  assert.match(r.url, /^http:\/\/127\.0\.0\.1:\d+\/login\?t=[\w-]+&d=[0-9a-f]{12}$/);
+  const login = await fetch(r.url, { redirect: 'manual' });
+  assert.equal(login.status, 302);
+  assert.match(login.headers.get('location'), /^\/\?d=[0-9a-f]{12}$/);
+  const again = await post('/api/studio3d', { client: 'acme', project: 'spring', code: 'A01' });
+  assert.equal(new URL(again.url).port, new URL(r.url).port, 'one studio server, reused');
+  const bad = await fetch(base() + '/api/studio3d', { method: 'POST', headers: { cookie: cookie(), 'content-type': 'application/json', origin: base() }, body: JSON.stringify({ client: 'acme', project: 'spring', code: 'Z99' }) });
+  assert.equal(bad.status, 404);
 });

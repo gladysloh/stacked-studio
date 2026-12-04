@@ -28,6 +28,8 @@ clients/<client>/
         │   ├── versions/          Every image made for it: deck-NN (earlier rounds) and CODE_vN_… (made in the studio)
         │   ├── final/             Approved images only
         │   └── concepts/          Concept write-ups, when directions are developed
+        ├── 01 Working/ …          Optional groups: asset folders can sit one level down in numbered
+        │                          folders (01 Working, 02 Approved, 03 Other); the studio finds them by code
         └── _records/              The studio's history: every version's prompt, settings and approvals. Don't edit.
 ```
 

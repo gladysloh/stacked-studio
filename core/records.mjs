@@ -11,7 +11,16 @@ import { allProjects, layout } from './workspace.mjs';
 // A record is written once and never edited; a change makes a new version that points at its parent.
 // Feedback and approvals go in projects/<p>/review.jsonl, append-only.
 
-export const REVIEW_ACTIONS = ['approve', 'reject', 'comment', 'rate', 'like', 'pick', 'compare', 'save', 'check'];
+export const REVIEW_ACTIONS = ['approve', 'reject', 'select', 'refine', 'submit', 'reset', 'comment', 'rate', 'like', 'pick', 'compare', 'save', 'check'];
+
+// Decisions set a version's status; the latest one wins, and `reset` takes it back to Needs review.
+//   select → selected  (the user: show it to the team)
+//   refine → refine    (the team: liked, but needs changes; the next round starts from it)
+//   submit → submitted (sent to the client, waiting for feedback)
+//   approve → approved (Final: the client signed it off)
+//   reject → rejected
+export const DECISIONS = { approve: 'approved', reject: 'rejected', select: 'selected', refine: 'refine', submit: 'submitted', reset: 'new' };
+export const STATUSES = ['new', 'selected', 'refine', 'submitted', 'approved', 'rejected'];
 
 export function writeGeneration(rec) {
   const file = path.join(layout.generations(rec.client, rec.project), `${rec.id}.yaml`);
@@ -120,18 +129,18 @@ export function reviewsFor(client, project) {
   return readJsonl(reviewFile(client, project));
 }
 
-/** The record plus each output's current status (the latest approve/reject wins) and its notes. */
+/** The record plus each output's current status (the latest decision wins, see DECISIONS) and its notes. */
 export function withReview(g) {
   const entries = reviewsFor(g.client, g.project).filter((e) => e.target === g.id || (Array.isArray(e.target) && e.target.includes(g.id)));
   const outputs = (g.outputs ?? []).map((o, i) => {
     const mine = entries.filter((e) => e.target === g.id && (e.output ?? 0) === i);
-    const decision = mine.filter((e) => e.action === 'approve' || e.action === 'reject').at(-1);
+    const decision = mine.filter((e) => e.action in DECISIONS).at(-1);
     const save = mine.filter((e) => e.action === 'save').at(-1);
     return {
       ...o,
       file: mediaPath(o.sha),
       drive_id: o.drive_id ?? save?.value?.drive_id ?? null,
-      status: decision ? (decision.action === 'approve' ? 'approved' : 'rejected') : 'new',
+      status: decision ? DECISIONS[decision.action] : 'new',
       rating: mine.filter((e) => e.action === 'rate').at(-1)?.value ?? null,
       liked: mine.some((e) => e.action === 'like'),
       comments: mine.filter((e) => e.action === 'comment' && !e.value?.check).map((e) => ({ at: e.at, author: e.author, note: e.note })),

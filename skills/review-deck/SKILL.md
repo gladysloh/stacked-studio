@@ -9,13 +9,13 @@ metadata:
 
 # Review deck
 
-Each project has a review deck: a Google Slides file in the project's Drive folder (`04_Review Decks`), separate from the client's working deck. The studio draws it from files (records, `deliverable.yaml`, looks, `project.yaml`), so to change what a slide says you change those files and run `review_deck`, never edit the slides by hand.
+Each project has a review deck: a Google Slides file in the project's Drive folder (`06_Review Decks`), separate from the client's working deck. The studio draws it from files (records, `deliverable.yaml`, looks, `project.yaml`), so to change what a slide says you change those files and run `review_deck`, never edit the slides by hand.
 
 The look is one plain template drawn by `core/review-deck.mjs`: white, one typeface, hairlines, 10 × 5.625 in. A sample with one of every slide type and made-up content: `docs/review-deck/sample.pptx` (rebuild it with `npm run sample:review-deck` after changing a layout). The layouts, as sketches: `references/slide-types.md`.
 
 ## Updating: in place, comments stay
 
-After making or reviewing versions, run `drive_push_versions` then `review_deck` (no link needed after the first time; `deck: <link>` points it at a file). The deck is updated in place: only sections (cover, overview, each scene, each asset) whose content changed are redrawn, on the same slides. People comment on these slides, and a comment is attached to the element it was made on, so the drawing code keeps element ids and tags each image with its identity in its alt text. That is why:
+After making or reviewing versions, run `organise_folders` first, then `drive_push_versions` then `review_deck` in the background (a background shell job with `studio run`; never make the person wait on Drive uploads) (no link needed after the first time; `deck: <link>` points it at a file). The deck is updated in place: only sections (cover, overview, each scene, each asset) whose content changed are redrawn, on the same slides. People comment on these slides, and a comment is attached to the element it was made on, so the drawing code keeps element ids and tags each image with its identity in its alt text. That is why:
 
 - **Never use `rebuild: true`** unless the person asks for it by name: it replaces the whole file and every comment loses its place.
 - Don't delete or recreate slides or images yourself to "fix" a deck. Change the files and run `review_deck`.
@@ -25,13 +25,21 @@ After making or reviewing versions, run `drive_push_versions` then `review_deck`
 - **Never post, resolve or delete comments** without asking: comments go out in the person's name and the team gets notified. Write mentions as "(to <name>)", never an @email.
 - After changing studio code, ask the person to reconnect `stacked-studio` (`/mcp`) in every other session: a stale server can overwrite the deck with old logic.
 
-Rejected versions never appear (they stay in history and in `02_Rejected` on Drive); the overview only counts them. `prune_rejected` frees disk space once Drive holds them (run with `dry_run` first and say what will go).
+Rejected versions never appear, not even as round options (they stay in history and in `02_Rejected` on Drive); the overview only counts them.
+
+## Two decks
+
+- **Draft** (`links.review_deck`, `target: draft`, the default): the working deck. Every asset's full history and every round.
+- **Team review** (`links.team_review`, `target: team`): only what the team should look at now. The rounds newest first, each asset's previous version with its **Selected**, **Refine** and **Final** options (Needs review options are left out); then "Chosen earlier" (Refine versions no round shows) and "Final". It uses the draft's `rounds` list unless it has its own. Pass `deck: <link>` the first time.
+- `redraw: [codes]` updates only those assets in either deck: every other asset's sections keep their slides untouched, even if their content changed. Use it whenever you've worked on one asset, so you never redraw an asset someone else is working on.
+- A round entry without `options` shows the asset's Selected / Refine / Final versions made after its previous version, so selecting in the Workbench is enough. `prune_rejected` frees disk space once Drive holds them (run with `dry_run` first and say what will go).
 
 ## Which slides an asset gets
 
 | The asset has | Slide(s) |
 |---|---|
-| `concept_board` (directions agreed before generating) | Concept board: three directions per slide, lettered A, B, C |
+| `concept_board` (directions agreed before generating) | Concept board: one slide per asset, every direction side by side, lettered A, B, C |
+| `direction.yaml` (the deck's idea written up, `deck-direction`) | One **CONCEPT BOARD** page instead of A/B/C: deck images numbered with follow/ignore, concept, locked / required / open, visual direction (group values marked), specs, feedback, status. Its group (`directions/<group>.yaml`) gets a **Shared direction** page before its first asset |
 | Versions, no shortlist | Version slides: the current working-deck visual, then each version, with "changes requested" on the left. One slide per `review_groups` direction |
 | A shortlist entry | One "Selected" slide per pick: the image large on the left, its comments as points |
 | `compare` | Before / after: the preferred image large on the left, the options in a grid, what changed under each |
@@ -68,6 +76,25 @@ compare:
 
 `edits` are what changed in the prompt compared with the `before` image, not what the person asked for. Diff the two prompts from their records (`_records/generations/<id>.yaml` → `prompt`) and name each changed detail in the prompt's own words. If you only go by the request, you'll miss a sentence that changed along the way, and that sentence is often why the image looks different. Keep `note` true for every option: if the options changed different things, say "what changed is under each option".
 
+### Revision rounds
+
+`links.review_deck.rounds: [{ name: "Round 2", note?, date?, assets: [codes], per_slide?: 3 }]` in `project.yaml` adds a divider and, after all the assets, each listed asset's entry from `deliverable.yaml`:
+
+```yaml
+rounds:
+  - round: Round 2
+    title: Glass lab              # optional; needed when one asset has an entry per concept
+    previous: "854WXK:0"
+    changes: [Remove the glass block under the product.]
+    options: ["<id>:0", "<id>:0"]  # new versions; 3 per slide, more spill onto "2 of 2"
+    edits: { "<id>:0": [No glass block, Natural reflections] }
+    refs: [references/round-2/client-ref-01.png]   # the reference(s) this round follows; up to 3 drawn
+```
+
+**Layout rule (agreed 2026-12-02):** the concept is **one slide** per asset, and every generation slide shows **the reference plus 3 options**. A round slide has the previous version and, under it, the round's `refs` on the left (repeated on every slide of the round), then up to 3 options across the right, each with its `edits`. More options spill onto "2 of 2" with the same left column. So whenever a round's images were made from or matched to a reference (a client ref, idea ref, moodboard image), always add it to that round's `refs`, saved under `references/round-<n>/`. Leave `per_slide` at 3 unless the person asks.
+
+Before there are options, the slide shows the previous version with the changes for this round, and the round's `refs` (only the references the changes point to) in a row below them. Set `options: []` to keep that slide when the asset already has chosen versions made after the previous one. One asset can have several entries for the same round (one per concept), each drawn as its own slides in the order listed. The first entry keeps the asset's original slides, so its comments stay. `edits` follow the before / after rule below: diff the prompts.
+
 ### Version slides and changes requested
 
 Without a shortlist, the left column shows a summary of what needs to change, grouped by date, from `review_notes` in `deliverable.yaml` (or the `review_notes` tool):
@@ -78,11 +105,13 @@ review_notes:
   - { date: 2026-11-20, change: "Rocks look too smooth: make them more realistic", from: "<first name>", done: true }
 ```
 
-After re-syncing the working deck (`deck_import`), read every comment and reply for the asset, open and resolved, and update the notes. Mark `done: true` when a comment is resolved or a version has dealt with it. Without notes, the deck falls back to the raw open comments. `review_groups: [{ name, versions: [<id ends>] }]` gives each direction its own slide; versions in no group go on "Other versions".
+After re-syncing the working deck (`deck_import`), read every comment and reply for the asset, open and resolved, and update the notes. Mark `done: true` when a comment is resolved or a version has dealt with it. Without notes, the deck falls back to the raw open comments. `review_groups: [{ name, versions: [<id ends>], refs?: [<sha> | "references/x.png"] }]` gives each direction its own slide; versions in no group go on "Other versions". With `refs`, that direction's slides show the references on the left and three versions per slide on the right (`references/slide-types.md`).
 
 ### Concept board and scene
 
-- **Concept board:** `concept_board: [{ name, idea, refs: [<sha> or "references/x.png"], verdict?: liked | maybe | not_for_us }]`, up to three references each. Generate only the directions they pick.
+- **Captions:** `captions: { "<version id>:<output>": "Short description of the image" }` in `deliverable.yaml` replaces the request text under a version (e.g. "okay lets generate 1 each") with what the image shows. Write one for every version you put on the deck: plain words, under 110 characters.
+- **Asset with a direction:** when `direction.yaml` exists, its CONCEPT BOARD page replaces the A/B/C board. Change it with `direction_save` (never by hand-editing slides), then `redraw: [<code>]`. Comments on that page are direction feedback: fold them in with `direction_save` and say what changed.
+- **Concept board:** `concept_board: [{ name, idea, refs: [<sha> or "references/x.png"], verdict?: liked | maybe | not_for_us }]`, up to three references each. All directions go on one slide (the columns narrow as more are added), so keep it to the few that matter. Generate only the directions they pick.
 - **Scene:** a project look (`projects/<p>/looks/<name>.yaml`, `applies_to: [codes]`) shows a Scene guide with `scene`, `light` and a swatch per element (`sky`, `sea`, `sand`, `rocks`… each `{ words, hex }`, with `only: [codes]` when some assets lack it), plus lettered `options:`. Once they pick, record `scene_name`, `scene`, `scene_keywords` (their words, short), `scene_images`, and move the rest to `archived_options`. The deck then shows one "Chosen scene" slide.
 
 ## Writing the points

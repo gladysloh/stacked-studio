@@ -14,6 +14,13 @@ function section(md, name) {
   return m ? m[1].trim() : null;
 }
 
+const MODELS = { 'gemini-3-pro-image': 'Nano Banana Pro', 'gemini-3.1-flash-image': 'Nano Banana 2' };
+// deliverable.yaml captions: { "<version id or its last characters>:<output>": "Short description" }
+const captionFor = (meta, id, out) => Object.entries(meta.captions ?? {}).find(([k]) => {
+  const [cid, cout = '0'] = String(k).split(':');
+  return cid && id.endsWith(cid) && Number(cout) === out;
+})?.[1] ?? null;
+
 const deliverableDirs = (client, project) => listDeliverables(client, project).map((d) => d.code);
 
 function deliverableSummary(client, project, code, gens) {
@@ -23,6 +30,7 @@ function deliverableSummary(client, project, code, gens) {
   const mine = gens.filter((g) => g.deliverable === code && g.status === 'done');
   const outs = mine.flatMap((g) => withReview(g).outputs.map((o) => ({ ...o, id: g.id, created: g.created })));
   const approved = outs.filter((o) => o.status === 'approved');
+  const counts = outs.reduce((c, o) => ((c[o.status] = (c[o.status] ?? 0) + 1), c), {});
   const latest = outs.sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
   const deckVisual = (meta.files ?? []).find((f) => f.role === 'visual' && !f.blank) ?? (meta.files ?? []).find((f) => !f.blank);
   const status = approved.length ? 'approved' : mine.length ? 'in_progress' : meta.status === 'approved' ? 'approved' : 'not_started';
@@ -33,6 +41,7 @@ function deliverableSummary(client, project, code, gens) {
     key_message: section(brief, 'Key message') ?? meta.messaging?.at(-1)?.key_message ?? null,
     images: mine.length,
     approved: approved.length,
+    counts, // versions by status: new, selected, refine, approved (Final), rejected
     thumb: approved[0]?.sha ?? latest?.sha ?? deckVisual?.sha ?? null,
     thumb_kind: approved[0] ? 'approved' : latest ? 'made' : deckVisual ? 'deck' : null,
   };
@@ -80,7 +89,8 @@ export function projectPage(client, project) {
   const gens = listGenerations({ client, project, limit: 100_000 });
   const deliverables = deliverableDirs(client, project).map((code) => deliverableSummary(client, project, code, gens));
   const loose = gens.filter((g) => g.status === 'done' && !g.deliverable).length;
-  return { client, project, name: meta.name ?? project, status: meta.status ?? 'active', deck: meta.deck ?? null, brief, deliverables, other_images: loose };
+  const decks = { draft: meta.links?.review_deck?.url ?? null, team: meta.links?.team_review?.url ?? null };
+  return { client, project, name: meta.name ?? project, status: meta.status ?? 'active', deck: meta.deck ?? null, decks, brief, deliverables, other_images: loose };
 }
 
 export function deliverablePage(client, project, code) {
@@ -109,8 +119,13 @@ export function deliverablePage(client, project, code) {
     .filter((g) => g.status === 'done' && !g.is_test)
     .flatMap((g) => {
       const r = withReview(g);
-      return r.outputs.map((o, output) => ({ id: g.id, output, name: `${g.id.slice(-6)}${r.outputs.length > 1 ? ` · ${output + 1}` : ''}`, version: g.version, sha: o.sha, status: o.status, instruction: g.instruction ?? null, created: g.created, comments: o.comments }));
-    });
+      return r.outputs.map((o, output) => ({ id: g.id, output, name: `${g.id.slice(-6)}${r.outputs.length > 1 ? ` · ${output + 1}` : ''}`, version: g.version, sha: o.sha, width: o.width ?? null, height: o.height ?? null, status: o.status, instruction: g.instruction ?? null, caption: captionFor(meta, g.id, output), model: [MODELS[g.model] ?? g.model, g.params?.size].filter(Boolean).join(' '), created: g.created, comments: o.comments }));
+    })
+    .sort((a, b) => String(b.created).localeCompare(String(a.created)) || a.output - b.output);
+  const counts = versions.reduce((c, v) => ((c[v.status] = (c[v.status] ?? 0) + 1), c), {});
+  const proj = readYaml(path.join(clientDir(client), 'projects', project, 'project.yaml'), {}) ?? {};
+  const decks = { draft: proj.links?.review_deck?.url ?? null, team: proj.links?.team_review?.url ?? null };
   const review_notes = (meta.review_notes ?? []).map((n, index) => ({ index, ...n, done: Boolean(n.done) }));
-  return { client, project, code, section: section?.name ?? null, folder: path.relative(clientDir(client), dir), concepts, status: deliverableSummary(client, project, code, gens).status, brief, deck_images: roles, images, versions, review_notes, comments: comments.sort((a, b) => Number(a.resolved) - Number(b.resolved)) };
+  const sum = deliverableSummary(client, project, code, gens);
+  return { client, project, code, counts, decks, product: sum.product, key_message: sum.key_message, section: section?.name ?? null, folder: path.relative(clientDir(client), dir), concepts, status: sum.status, brief, deck_images: roles, images, versions, review_notes, comments: comments.sort((a, b) => Number(a.resolved) - Number(b.resolved)) };
 }

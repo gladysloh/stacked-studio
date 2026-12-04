@@ -86,12 +86,16 @@ export async function indexDrive(client) {
 // with one subfolder per asset (deliverable code):
 //   <client folder>/<project name>/01_Generated/<CODE>/   needs review (every new version)
 //                                 02_Rejected/<CODE>/    didn't make it
-//                                 03_Final/<CODE>/       approved
-//                                 04_Review Decks/
-// Approving or rejecting a saved image moves its Drive file (same id and link).
-// The team can rename them in team.yaml (google.project_folders); the keys stay the same.
-export const PROJECT_FOLDERS = { working: '01_Generated', rejected: '02_Rejected', final: '03_Final', decks: '04_Review Decks' };
-const statusFolder = (status) => (status === 'approved' ? 'final' : status === 'rejected' ? 'rejected' : 'working');
+//                                 03_Selected/<CODE>/    Selected and Refine (picked, still in progress)
+//                                 04_Submitted/<CODE>/   sent to the client, waiting for feedback
+//                                 05_Final/<CODE>/       the client signed it off
+//                                 06_Review Decks/
+// A status change moves a saved image's Drive file (same id and link).
+// The team can rename them in team.yaml (google.project_folders); the keys stay the same, and a
+// project's existing folders are renamed in place (same folder, same links).
+export const PROJECT_FOLDERS = { working: '01_Generated', rejected: '02_Rejected', selected: '03_Selected', submitted: '04_Submitted', final: '05_Final', decks: '06_Review Decks' };
+const STATUS_DRIVE = { approved: 'final', submitted: 'submitted', selected: 'selected', refine: 'selected', rejected: 'rejected' };
+const statusFolder = (status) => STATUS_DRIVE[status] ?? 'working';
 export const projectFolderNames = () => ({ ...PROJECT_FOLDERS, ...(teamConfig().google?.project_folders ?? {}) });
 
 /** Creates (or finds) the project's numbered folders in the client's Drive folder and records their ids in project.yaml. */
@@ -103,10 +107,23 @@ export async function ensureProjectFolders(client, project) {
   if (!meta) throw new StudioError(`There's no project "${project}" for ${client}.`);
   const top = await ensurePath(base, meta.name ?? project);
   const folders = { folder: top.id };
-  for (const [key, name] of Object.entries(projectFolderNames())) folders[key] = (await ensurePath(top.id, name)).id;
+  const known = meta.links?.drive ?? {};
+  for (const [key, name] of Object.entries(projectFolderNames())) {
+    // A folder this project already has keeps its id (and everything in it); only its name follows the list.
+    const had = known[key] ? await getFile(known[key]).catch(() => null) : null;
+    if (had && !had.trashed && (had.parents ?? []).includes(top.id)) {
+      if (had.name !== name) await renameFile(had.id, name);
+      folders[key] = had.id;
+    } else folders[key] = (await ensurePath(top.id, name)).id;
+  }
   meta.links = { ...(meta.links ?? {}), drive: folders };
   writeYamlAtomic(file, meta);
   return { client, project, name: meta.name ?? project, url: `https://drive.google.com/drive/folders/${top.id}`, folders };
+}
+
+async function renameFile(id, name) {
+  const { gfetch, hosts } = await import('./api.mjs');
+  await gfetch(`${hosts().drive}/files/${id}?supportsAllDrives=true&fields=id`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }), retry: false });
 }
 
 /** The Drive folder id for one of a project's numbered folders, creating them on first use. */

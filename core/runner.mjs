@@ -15,7 +15,7 @@ import { readSkill } from './skills.mjs';
 // image made in a run is linked back to it.
 
 const RUN_TIMEOUT_MS = 10 * 60 * 1000;
-export const RUN_KINDS = ['new', 'refine', 'direction', 'check', 'organise'];
+export const RUN_KINDS = ['new', 'refine', 'direction', 'regenerate', 'check', 'organise'];
 const TOOLS = ['studio_capabilities', 'client_context', 'search', 'drive_fetch', 'product_list', 'image_generate', 'image_edit', 'image_upscale', 'image_compare', 'history', 'qa_basics', 'qa_record'];
 const ORGANISE_TOOLS = ['studio_capabilities', 'inbox_list', 'inbox_file', 'product_list', 'shot_library', 'client_context', 'client_list'];
 // A check only looks and writes its result: it may not make or change images.
@@ -44,6 +44,9 @@ export function buildTask(run) {
   }
   if (run.kind === 'check') {
     return `Check image ${run.target} (output ${run.output ?? 0}) against its brief.\n${where}\n${run.text?.trim() ? `The person's focus: ${q(run.text)}\n` : ''}Read the creative-qa skill and follow it: qa_basics first, then look at the image, its history and product photos (product_list), and save the result with qa_record. Do not make or change images. Reply with the verdict in one or two lines.`;
+  }
+  if (run.kind === 'regenerate') {
+    return `Regenerate image ${run.target} (output ${run.output ?? 0}) with a change: a new image, not an edit.\n${where}\nThe person's change (pass it verbatim as instruction): ${q(run.text)}\nRead the image-generate skill. Get the version's exact prompt, inputs, model, size and n with history (id ${run.target}). Replace only the part of the prompt the change is about, in place, as a short directive (no appended corrections or negatives), then call image_generate with that prompt and the same inputs, model, size, n and deliverable. Then reply in one or two short lines.`;
   }
   const mode = run.kind === 'refine' ? 'edit' : 'branch';
   return `${run.kind === 'refine' ? 'Refine' : 'Start a new direction from'} image ${run.target} (output ${run.output ?? 0}).\n${where}\nThe person's request (pass it verbatim as instruction): ${q(run.text)}\nRead the image-edit skill. Call image_edit with id ${run.target}, output ${run.output ?? 0}, mode "${mode}", a prompt that says only the change, and what_changed. Then reply in one or two short lines.`;

@@ -53,11 +53,17 @@ export function planDeck(sections, state, existingIds, { dirty = [], renames = {
   const owner = (key) => (from[key] && saved[from[key]] ? from[key] : renames[key] ? null : key);
   for (const sec of sections) {
     seen.add(sec.key);
-    const hash = sectionHash(sec);
+    // `pin`: a section the caller wants left as it is (its saved fingerprint).
+    const hash = sec.pin ?? sectionHash(sec);
     const own = owner(sec.key);
     if (own) seen.add(own);
     const prev = own ? saved[own] : null;
     const live = (prev?.slides ?? []).filter((id) => exists.has(id));
+    if (!migrate && sec.pin && prev && own === sec.key && live.length && sameVersion) {
+      unchanged.push(sec.key);
+      steps.push({ key: sec.key, hash: prev.hash, keep: live });
+      continue;
+    }
     if (!migrate && prev && own === sec.key && prev.hash === hash && !live.some((x) => isDirty.has(x)) && live.length === prev.slides.length && live.length === sec.slides.length && sameVersion) {
       unchanged.push(sec.key);
       steps.push({ key: sec.key, hash, keep: live });

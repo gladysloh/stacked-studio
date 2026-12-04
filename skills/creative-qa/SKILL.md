@@ -33,14 +33,16 @@ Score each area **1–5** by these anchors. Pick the anchor that describes the i
 | `visual_execution` | **No added copy:** any text, badge, logo or graphic that isn't printed on the product packaging is a fail. Props and set dressing asked for are fine; judge only whether they look right. Composition, lighting, believable physics and anatomy, no artefacts. **Product fidelity:** the product is recognisably the real packaging (compare with its product shot), and label text matches the product's real name letter for letter. A near-miss wordmark ("BRAMD") fails: quote it. **Front facing:** each product's front (logo and label text) is visible unless the brief or a comment asks otherwise; a product turned away or with its logo hidden is a major issue. |
 | `technical` | Pixel size and ratio match the requested format. Read them from `history` (files' width and height): 5 when the ratio matches, 1 when it doesn't. |
 | `brand_alignment` | Palette, tone and do's and don'ts from approved brand rules (brand.md). Score null when there is none. |
+| `direction_alignment` | Only when the asset has a direction (`direction_get`). The image realises its concept and follows each reference's `follow` notes; nothing new was invented. Also pass `locked`: one `{item, ok}` per locked and required item. Any `ok: false` means needs changes. |
+| `group_consistency` | Only for an asset in a group with a shared direction. Palette, light, mood, materials and recurring elements match the group and its other approved assets. |
 
 For each area give a `score`, a one-sentence `note` about what is visible, and a `severity` (none / minor / major / critical). If you can't see something (tiny text, for example), score null and say why. Don't guess.
 
 **Aesthetic grade (optional):** poor / competent / strong / exceptional, against premium commercial photography, naming what lifts or lowers it. It never decides the verdict.
 
 ## Overall and verdict (a fixed rule, so it means the same every time)
-- **Overall:** the weighted mean of the scored areas, to one decimal: messaging 0.30, brief alignment 0.25, visual execution 0.25, brand alignment 0.15, technical 0.05. Areas scored null drop out. Any critical finding caps it at 2.
-- **Meets the brief:** overall 4.0 or more, no area below 3, and nothing critical.
+- **Overall:** the weighted mean of the scored areas, to one decimal: messaging 0.30, brief alignment 0.25, visual execution 0.25, direction alignment 0.25, brand alignment 0.15, group consistency 0.10, technical 0.05. Areas scored null drop out. Any critical finding caps it at 2.
+- **Meets the brief:** overall 4.0 or more, no area below 3, nothing critical, and no locked item missed.
 - **Needs changes:** anything else.
 - **Can't check:** the image is corrupt, blank or the wrong file.
 

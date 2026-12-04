@@ -77,6 +77,10 @@ export async function runChecks() {
   const uv = uvPath();
   add('media', 'Media tools', pyReady() ? 'ok' : 'warn', pyReady() ? 'installed' : uv ? 'not installed (optional)' : 'uv not installed (optional)', pyReady() ? undefined : uv ? './setup.sh --with-media' : 'Only needed for cutouts, OCR and video analysis: curl -LsSf https://astral.sh/uv/install.sh | sh');
 
+  const { blenderInfo } = await import('./blender.mjs');
+  const bl = blenderInfo();
+  add('blender', 'Blender (3D layouts)', bl ? 'ok' : 'warn', bl ? `${bl.version ?? 'found'}` : 'not installed (optional)', bl ? undefined : 'Only needed for the SCALE 3D workflow: install Blender 4.2+ (blender.org), or studio config blender_path <path>');
+
   const zipOk = which('zip') && which('unzip');
   add('zip', 'Client import/export', zipOk ? 'ok' : 'warn', zipOk ? 'zip available' : 'zip/unzip missing', zipOk ? undefined : 'Install zip and unzip with your package manager');
 

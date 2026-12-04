@@ -1,5 +1,6 @@
-// The Workbench: clients → projects → deliverables → images. View, upload, organise, make, refine,
-// check, compare and approve. Plain ES module, no build step.
+// The Workbench: clients → projects → assets → images. Review each asset's versions by status, pick what
+// the team sees, record the team's decisions, refine, and keep both decks up to date.
+// Plain ES module, no build step.
 // Routes: #/  #/c/<client>  #/c/<client>/p/<project>  #/c/<client>/p/<project>/d/<code>
 //         #/image/<id>[/<output>]  #/compare/<id:out>,<id:out>  #/all
 
@@ -27,11 +28,17 @@ async function api(path, body) {
   return json;
 }
 const media = (sha) => (sha ? `/media/${sha}` : '');
-const STATUS = { new: 'Needs review', approved: 'Approved', rejected: 'Rejected', not_started: 'Not started', in_progress: 'In progress' };
-const badge = (s) => h('span', { class: `badge ${s}` }, STATUS[s] ?? s);
 const enc = encodeURIComponent;
+
+// Statuses, in the order work moves: the user selects what the team sees; the team asks for a
+// refine; a version sent to the client is Submitted until they sign it off (Final). Rejected
+// versions stay out of both decks.
+const STATUS = { new: 'Needs review', selected: 'Selected', refine: 'Refine', submitted: 'Submitted', approved: 'Final', rejected: 'Rejected', not_started: 'Not started', in_progress: 'In progress' };
+const TABS = ['new', 'selected', 'refine', 'submitted', 'approved', 'rejected'];
+const badge = (s) => h('span', { class: `badge ${s}` }, STATUS[s] ?? s);
 const thumb = (sha, alt = '') => (sha ? h('img', { src: media(sha), alt, loading: 'lazy' }) : h('div', { class: 'noimg' }, 'No image yet'));
-const ui = { picked: new Set(), seenRuns: new Set(), started: false, filter: '' };
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const ui = { picked: new Set(), seenRuns: new Set(), started: false, filter: '', tab: {}, focus: 0 };
 
 function setMeta(m) {
   if (!m) return;
@@ -40,6 +47,11 @@ function setMeta(m) {
 }
 function crumbs(...parts) {
   $('#crumbs').replaceChildren(...parts.flatMap((p, i) => [i ? h('span', { class: 'muted' }, ' / ') : null, p.href ? h('a', { href: p.href }, p.label) : h('span', {}, p.label)]));
+}
+function toast(text, kind = '') {
+  const t = h('div', { class: `toast ${kind}`, role: 'status' }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), kind === 'bad' ? 8000 : 3500);
 }
 
 /** Minimal, safe markdown: headings, bullets, paragraphs. */
@@ -56,16 +68,46 @@ function md(text) {
   return out;
 }
 
+/** Counts by status as small chips; zero counts are left out. */
+function chips(counts = {}, order = ['new', 'selected', 'refine', 'submitted', 'approved']) {
+  const list = order.filter((s) => counts[s]);
+  return list.length ? h('span', { class: 'chips' }, ...list.map((s) => h('span', { class: `badge ${s}` }, `${counts[s]} ${STATUS[s]}`))) : null;
+}
+
+/** Updates the draft or the team review deck (all assets, or only `codes`). */
+function deckButtons(client, project, decks = {}, codes = null) {
+  const out = h('span', { class: 'muted small' });
+  const run = (target) => async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    out.textContent = `Updating the ${target === 'team' ? 'team review' : 'draft'} deck…`;
+    try {
+      const r = await api('deck', { client, project, target, codes });
+      out.replaceChildren(`${r.changed?.length ?? 0} section${r.changed?.length === 1 ? '' : 's'} updated · `, h('a', { href: r.url, target: '_blank', rel: 'noopener' }, 'Open deck'));
+    } catch (err) {
+      out.textContent = '';
+      toast(err.message, 'bad');
+    }
+    btn.disabled = false;
+  };
+  return h('span', { class: 'row deckbar' },
+    h('button', { onclick: run('draft'), title: 'Every version and round, rejected ones left out' }, codes ? 'Update draft deck' : 'Update draft deck (all)'),
+    decks.draft ? h('a', { class: 'link', href: decks.draft, target: '_blank', rel: 'noopener' }, 'Draft ↗') : null,
+    h('button', { onclick: run('team'), title: 'Only what the team should see: the rounds newest first, chosen versions only' }, codes ? 'Update team review' : 'Update team review (all)'),
+    decks.team ? h('a', { class: 'link', href: decks.team, target: '_blank', rel: 'noopener' }, 'Review ↗') : null,
+    out);
+}
+
 // ---------- Clients ----------
 async function home() {
   const d = await api('overview');
   setMeta(d);
   crumbs({ label: 'Clients' });
   $('#view').replaceChildren(
-    h('div', { class: 'row head' }, h('h2', {}, 'Clients'), h('span', { class: 'grow' }), h('a', { href: '#/all', class: 'btn' }, 'All images')),
+    h('div', { class: 'row head' }, h('h2', {}, 'Clients')),
     h('div', { class: 'grid cards' },
-      ...d.clients.map((c) => h('a', { class: 'tile', href: `#/c/${enc(c.slug)}` }, thumb(c.cover, c.name), h('div', { class: 'cap' }, h('b', {}, c.name), h('span', { class: 'muted' }, `${c.projects} project${c.projects === 1 ? '' : 's'} · ${c.images} images`)))),
-      h('a', { class: 'tile', href: '#/c/_scratch' }, h('div', { class: 'noimg' }, 'No client'), h('div', { class: 'cap' }, h('b', {}, 'No client'), h('span', { class: 'muted' }, d.scratch_inbox ? `${d.scratch_inbox} in inbox` : 'Scratch work')))),
+      ...d.clients.map((c) => h('a', { class: 'tile', href: `#/c/${enc(c.slug)}` }, thumb(c.cover, c.name), h('div', { class: 'cap col' }, h('b', {}, c.name), h('span', { class: 'muted' }, `${c.projects} project${c.projects === 1 ? '' : 's'} · ${c.images} images`)))),
+      h('a', { class: 'tile', href: '#/c/_scratch' }, h('div', { class: 'noimg' }, 'No client'), h('div', { class: 'cap col' }, h('b', {}, 'No client'), h('span', { class: 'muted' }, d.scratch_inbox ? `${d.scratch_inbox} in inbox` : 'Scratch work')))),
     d.clients.length ? null : h('p', { class: 'muted' }, 'No clients yet. Add one with `studio client new "<name>"` or import a client pack.'));
 }
 
@@ -75,22 +117,21 @@ async function clientView(client) {
   setMeta(d);
   crumbs({ label: 'Clients', href: '#/' }, { label: d.client.name });
   const lib = d.library ?? {};
-  const view = $('#view');
-  view.replaceChildren(
-    h('div', { class: 'row head' }, h('h2', {}, d.client.name), d.client.industry ? h('span', { class: 'muted' }, d.client.industry) : null, h('span', { class: 'grow' }),
-      d.drive_folder ? h('a', { class: 'btn', href: d.drive_folder, target: '_blank', rel: 'noopener' }, 'Drive folder') : null,
-      h('button', { onclick: () => api('open', { client }) }, 'Open folder')),
-    h('h3', {}, 'Projects'),
+  $('#view').replaceChildren(
+    h('div', { class: 'row head' }, h('h2', {}, d.client.name), d.client.industry ? h('span', { class: 'muted' }, d.client.industry) : null),
     d.projects.length
       ? h('div', { class: 'grid cards' }, ...d.projects.map((p) => h('a', { class: 'tile', href: `#/c/${enc(client)}/p/${enc(p.slug)}` }, thumb(p.cover, p.name),
-          h('div', { class: 'cap col' }, h('b', {}, p.name), h('span', { class: 'muted' }, p.deliverables != null ? `${p.deliverables} deliverables · ${p.images} images` : ''),
-            p.by_status ? h('span', { class: 'row' }, ...Object.entries(p.by_status).map(([s, n]) => h('span', { class: `badge ${s}` }, `${n} ${STATUS[s] ?? s}`))) : null))))
+          h('div', { class: 'cap col' }, h('b', {}, p.name), h('span', { class: 'muted' }, p.deliverables != null ? `${p.deliverables} assets · ${p.images} images` : '')))))
       : h('p', { class: 'muted' }, 'No projects yet. Share a brief with your agent ("set up a project from this brief") or make an image for this client.'),
-    inboxSection(client, d),
-    client === '_scratch' ? null : h('div', { class: 'row lib' },
-      ...[['brand', 'Brand', null], ['products', 'Products', lib.products], ['library/references', 'References', lib.references], ['library/past-work', 'Past work', lib.past_work], ['library/moodboards', 'Moodboards', lib.boards]].map(([sub, label, n]) =>
-        h('button', { class: 'stat', onclick: () => api('open', { client, sub }).catch(() => alert(`No ${label.toLowerCase()} yet.`)) }, h('b', {}, n == null ? '↗' : String(n)), h('span', {}, label)))),
-    client === '_scratch' ? null : driveSection(client, d));
+    h('details', { class: 'card more', open: (d.inbox ?? []).length ? true : null },
+      h('summary', {}, `More${(d.inbox ?? []).length ? ` · ${d.inbox.length} in inbox` : ''}`),
+      h('div', { class: 'row lib' },
+        h('button', { onclick: () => api('open', { client }) }, 'Open folder'),
+        d.drive_folder ? h('a', { class: 'btn', href: d.drive_folder, target: '_blank', rel: 'noopener' }, 'Drive folder') : null,
+        ...(client === '_scratch' ? [] : [['brand', 'Brand', null], ['products', 'Products', lib.products], ['library/references', 'References', lib.references], ['library/past-work', 'Past work', lib.past_work], ['library/moodboards', 'Moodboards', lib.boards]].map(([sub, label, n]) =>
+          h('button', { onclick: () => api('open', { client, sub }).catch(() => toast(`No ${label.toLowerCase()} yet.`)) }, `${label}${n == null ? '' : ` · ${n}`}`)))),
+      inboxSection(client, d),
+      client === '_scratch' ? null : driveSection(client, d)));
 }
 
 function inboxSection(client, d) {
@@ -125,19 +166,19 @@ function inboxSection(client, d) {
     });
     return sel;
   };
-  return h('section', { class: 'card inbox' },
-    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, `Inbox${items.length ? ` · ${items.length}` : ''}`), h('span', { class: 'grow' }), status,
+  return h('section', { class: 'sub' },
+    h('div', { class: 'row' }, h('h3', {}, `Inbox${items.length ? ` · ${items.length}` : ''}`), h('span', { class: 'grow' }), status,
       items.length ? h('button', { class: 'primary', onclick: async () => { await api('runs', { kind: 'organise', text: note.value, client }); poll(); } }, 'Organise with agent') : null),
     h('div', { class: 'row' }, note), drop, picker,
     items.length ? h('div', { class: 'grid small' }, ...items.map((it) => h('div', { class: 'tile' }, h('img', { src: media(it.sha), alt: it.name, loading: 'lazy' }), h('div', { class: 'cap col' }, h('span', { class: 'clip' }, it.name), it.note ? h('span', { class: 'muted clip' }, it.note) : null, fileAs(it))))) : null);
 }
 
 function driveSection(client, d) {
-  const parts = [['brand', 'Logos'], ['products', 'Products'], ['library', 'Library (references, past work, moodboards)'], ['final', 'Approved images'], ['versions', 'All versions'], ['references', 'Deck references']];
+  const parts = [['brand', 'Logos'], ['products', 'Products'], ['library', 'Library (references, past work, moodboards)'], ['final', 'Final images'], ['versions', 'All versions'], ['references', 'Deck references']];
   const checks = parts.map(([v, l]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: v, checked: ['brand', 'products', 'library', 'final'].includes(v) }), l));
   const out = h('span', { class: 'muted' });
   const ready = d.google?.connected && d.drive_folder;
-  return h('section', { class: 'card' }, h('h3', {}, 'Upload to Drive'),
+  return h('section', { class: 'sub' }, h('h3', {}, 'Upload to Drive'),
     ready
       ? h('div', {}, h('div', { class: 'row' }, ...checks), h('div', { class: 'row', style: 'margin-top:8px' },
           h('button', { class: 'primary', onclick: async (e) => {
@@ -152,74 +193,186 @@ function driveSection(client, d) {
       : h('p', { class: 'muted' }, !d.google?.configured ? 'Google is not set up for this team yet (docs/google-setup.md).' : !d.google?.connected ? 'Connect Google first: studio connect google' : `This client has no Drive folder yet: studio drive init ${client}`));
 }
 
-// ---------- Project ----------
+// ---------- Project: the asset list ----------
 async function projectView(client, project) {
   const d = await api(`project/${enc(client)}/${enc(project)}`);
   setMeta(d);
-  const cname = client === '_scratch' ? 'No client' : client;
-  crumbs({ label: 'Clients', href: '#/' }, { label: cname, href: `#/c/${enc(client)}` }, { label: d.name });
-  const q = h('input', { placeholder: 'Find a deliverable: code, product, message…', 'aria-label': 'Find', class: 'grow', value: ui.find ?? '' });
-  const filters = h('div', { class: 'filters' }, ...[['', 'All'], ['not_started', 'Not started'], ['in_progress', 'In progress'], ['approved', 'Approved']].map(([v, l]) => h('button', { 'aria-pressed': String(ui.filter === v), onclick: () => ((ui.filter = v), projectView(client, project)) }, l)));
-  const grid = h('div', { class: 'grid cards' });
+  crumbs({ label: 'Clients', href: '#/' }, { label: client === '_scratch' ? 'No client' : client, href: `#/c/${enc(client)}` }, { label: d.name });
+  const q = h('input', { type: 'search', placeholder: 'Find an asset: code, product, message…', 'aria-label': 'Find', class: 'grow', value: ui.find ?? '' });
+  const FILTERS = [['', 'All'], ['new', 'Needs review'], ['selected', 'Selected'], ['refine', 'Refine'], ['submitted', 'Submitted'], ['approved', 'Final'], ['none', 'Not started']];
+  const has = (x, f) => (f === 'none' ? !x.images : (x.counts?.[f] ?? 0) > 0);
+  const filters = h('div', { class: 'filters', role: 'group', 'aria-label': 'Show' }, ...FILTERS.map(([v, l]) => h('button', { 'aria-pressed': String(ui.filter === v), onclick: () => ((ui.filter = v), projectView(client, project)) }, l)));
+  const list = h('div', { class: 'assets' });
   const render = () => {
     const words = q.value.toLowerCase();
-    const list = d.deliverables.filter((x) => (!ui.filter || x.status === ui.filter) && (!words || `${x.code} ${x.product} ${x.key_message}`.toLowerCase().includes(words)));
-    grid.replaceChildren(...list.map((x) => h('a', { class: 'tile', href: `#/c/${enc(client)}/p/${enc(project)}/d/${enc(x.code)}` }, thumb(x.thumb, x.code),
-      h('div', { class: 'cap col' }, h('span', { class: 'row' }, h('b', {}, x.code), h('span', { class: 'grow' }), badge(x.status)), x.product ? h('span', { class: 'clip' }, x.product) : null, x.key_message ? h('span', { class: 'muted clip' }, x.key_message) : null, h('span', { class: 'muted' }, x.thumb_kind === 'deck' ? 'Deck image' : `${x.images} image${x.images === 1 ? '' : 's'}`)))));
-    if (!list.length) grid.replaceChildren(h('div', { class: 'empty' }, d.deliverables.length ? 'Nothing matches.' : 'No deliverables in this project yet.'));
+    const rows = d.deliverables.filter((x) => (!ui.filter || has(x, ui.filter)) && (!words || `${x.code} ${x.product} ${x.key_message}`.toLowerCase().includes(words)));
+    list.replaceChildren(...rows.map((x) => h('a', { class: 'asset', href: `#/c/${enc(client)}/p/${enc(project)}/d/${enc(x.code)}` },
+      thumb(x.thumb, x.code),
+      h('div', { class: 'col' },
+        h('span', { class: 'row' }, h('b', { class: 'code' }, x.code), x.product ? h('span', { class: 'clip' }, x.product) : null),
+        x.key_message ? h('span', { class: 'muted clip' }, x.key_message) : null,
+        x.images ? chips(x.counts) : h('span', { class: 'muted' }, x.thumb_kind === 'deck' ? 'Deck image only' : 'Not started')))));
+    if (!rows.length) list.replaceChildren(h('div', { class: 'empty' }, d.deliverables.length ? 'Nothing matches.' : 'No assets in this project yet.'));
   };
   q.addEventListener('input', () => ((ui.find = q.value), render()));
   render();
   $('#view').replaceChildren(
-    h('div', { class: 'row head' }, h('h2', {}, d.name), badge(d.status === 'active' ? 'in_progress' : d.status), h('span', { class: 'grow' }), h('button', { onclick: () => api('open', { client, sub: `projects/${project}` }) }, 'Open folder')),
-    d.brief ? h('details', { class: 'card' }, h('summary', {}, 'Brief'), md(d.brief)) : null,
-    h('div', { class: 'row' }, filters, q), grid);
+    h('div', { class: 'row head' }, h('h2', {}, d.name), h('span', { class: 'grow' }), h('button', { onclick: () => api('open', { client, sub: `projects/${project}` }) }, 'Open folder')),
+    h('div', { class: 'card flow' }, h('b', {}, 'How work moves'), h('span', { class: 'muted' }, ' Generate → Select what the team sees (Reject the rest) → the team asks for a Refine, or it is Submitted to the client → the client signs it off: Final.'), h('div', { class: 'row' }, deckButtons(client, project, d.decks))),
+    d.brief ? h('details', { class: 'card' }, h('summary', {}, 'Project brief'), md(d.brief)) : null,
+    h('div', { class: 'row' }, filters, q), list);
 }
 
-// ---------- Deliverable ----------
+// ---------- Asset: 3D Studio (opens in its own tab) ----------
+async function open3d(client, project, code) {
+  const tab = window.open('', '_blank'); // opened now, so the browser doesn't block it
+  try {
+    const r = await api('studio3d', { client, project, code });
+    if (tab) tab.location = r.url;
+    else location.href = r.url;
+  } catch (e) {
+    tab?.close();
+    toast(`Could not open the 3D Studio: ${e.message}`, 'bad');
+  }
+}
+
+// ---------- Asset: review versions by status ----------
 async function deliverableView(client, project, code) {
   const d = await api(`deliverable/${enc(client)}/${enc(project)}/${enc(code)}`);
   setMeta(d);
   crumbs({ label: 'Clients', href: '#/' }, { label: client === '_scratch' ? 'No client' : client, href: `#/c/${enc(client)}` }, { label: project, href: `#/c/${enc(client)}/p/${enc(project)}` }, { label: code });
-  const ask = h('textarea', { placeholder: `Describe an image for ${code}… (the brief, products and brand rules are used automatically)`, 'aria-label': 'New image' });
-  const n = h('select', { 'aria-label': 'How many' }, ...[1, 2, 3, 4].map((x) => h('option', { value: x }, `${x} image${x > 1 ? 's' : ''}`)));
-  const open = d.comments.filter((c) => !c.resolved);
+  const counts = d.counts ?? {};
+  const key = `${client}/${project}/${code}`;
+  // Open on the first tab that has something to do.
+  let tab = ui.tab[key] ?? (counts.new ? 'new' : counts.selected ? 'selected' : counts.refine ? 'refine' : counts.submitted ? 'submitted' : counts.approved ? 'approved' : 'new');
+  const reload = () => deliverableView(client, project, code);
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }, ...TABS.map((s) => h('button', { role: 'tab', 'aria-selected': String(tab === s), class: `tab ${s}`, onclick: () => { ui.tab[key] = s; ui.focus = 0; reload(); } }, STATUS[s], h('span', { class: 'n' }, String(counts[s] ?? 0)))));
+  const list = (d.versions ?? []).filter((v) => v.status === tab);
+  const compareBtn = h('button', { disabled: ui.picked.size < 2, onclick: () => (location.hash = `#/compare/${[...ui.picked].join(',')}`) }, ui.picked.size ? `Compare ${ui.picked.size}` : 'Compare');
+  const grid = h('div', { class: 'vgrid' }, ...list.map((v, i) => versionTile(v, i, { client, project, code, reload })));
+  const open = (d.review_notes ?? []).filter((n) => !n.done).length;
   $('#view').replaceChildren(
-    h('div', { class: 'row head' }, h('h2', {}, code), badge(d.status), h('span', { class: 'grow' }), h('button', { onclick: () => api('open', { client, sub: d.folder }).catch(() => {}) }, 'Open folder')),
-    h('div', { class: 'two' },
+    h('div', { class: 'row head' },
+      h('h2', {}, code), h('span', { class: 'col tight' }, d.product ? h('span', {}, d.product) : null, d.key_message ? h('span', { class: 'muted' }, d.key_message) : null),
+      h('span', { class: 'grow' }), h('button', { title: "Set up this asset's shot in 3D: products, camera, lights, render", onclick: () => open3d(client, project, code) }, '3D Studio'), h('button', { onclick: () => api('open', { client, sub: d.folder }).catch(() => {}) }, 'Open folder')),
+    h('div', { class: 'row' }, deckButtons(client, project, d.decks, [code])),
+    h('div', { class: 'asset-page' },
       h('div', { class: 'col gap' },
-        h('div', { class: 'card' }, h('h3', {}, 'New image'), ask, h('div', { class: 'row', style: 'margin-top:8px' }, n, h('button', { class: 'primary', onclick: async () => {
-          if (!ask.value.trim()) return ask.focus();
-          await api('runs', { kind: 'new', text: ask.value, client, project, deliverable: code, n: Number(n.value) });
-          ask.value = '';
-          poll();
-        } }, 'Make'))),
-        reviewCard(client, project, code, d),
-        h('div', { class: 'card' }, h('h3', {}, `Image histories${d.images.length ? ` · ${d.images.filter((im) => im.outputs.some((o) => o.status !== 'rejected')).length}` : ''}`),
-          d.images.some((im) => im.outputs.some((o) => o.status !== 'rejected'))
-            ? h('div', { class: 'grid small' }, ...d.images.filter((im) => im.outputs.some((o) => o.status !== 'rejected')).map((im) => h('a', { class: 'tile', href: `#/image/${im.id}` }, thumb(im.outputs[0]?.sha), h('div', { class: 'cap' }, h('span', {}, `v${im.version}${im.concept ? ` · ${im.concept}` : ''}`), badge(im.outputs.find((o) => o.status === 'approved') ? 'approved' : im.outputs[0]?.status ?? 'new')))))
-            : h('p', { class: 'muted' }, 'No images yet.')),
-        d.concepts?.length ? h('div', { class: 'card' }, h('h3', {}, `Concepts · ${d.concepts.length}`), ...d.concepts.map((c) => h('details', {}, h('summary', {}, c.file.replace(/\.md$/, '')), md(c.text.replace(/^---[\s\S]*?---/, ''))))) : null,
-        Object.keys(d.deck_images).length ? h('div', { class: 'card' }, h('h3', {}, 'From the deck'),
-          ...Object.entries(d.deck_images).map(([role, shas]) => h('div', {}, h('p', { class: 'muted' }, `${role[0].toUpperCase()}${role.slice(1)} · ${shas.length}`), h('div', { class: 'strip' }, ...shas.map((s) => h('a', { href: media(s), target: '_blank', rel: 'noopener' }, h('img', { src: media(s), alt: role, loading: 'lazy' }))))))) : null),
+        h('div', { class: 'row' }, tabs, h('span', { class: 'grow' }), compareBtn),
+        list.length ? grid : h('div', { class: 'empty' }, tab === 'new' ? 'Nothing waiting for review. Make a new image on the right.' : `No ${STATUS[tab].toLowerCase()} versions.`),
+        h('p', { class: 'muted small' }, 'Keys: ← → move · S select · R reject · U reset · B submit · F final · E change')),
       h('div', { class: 'col gap' },
-        notesCard(client, project, code, d),
-        h('div', { class: 'card' }, h('h3', {}, 'Brief'), d.brief ? md(d.brief) : h('p', { class: 'muted' }, 'No brief yet.')),
-        d.comments.length ? h('div', { class: 'card' }, h('h3', {}, `Deck comments · ${open.length} open`), ...d.comments.map((c) => h('p', { class: c.resolved ? 'muted' : '' }, h('b', {}, c.author ?? 'Comment'), ' ', c.body, c.resolved ? ' (resolved)' : ''))) : null)));
+        notesCard(client, project, code, d, open),
+        newImageCard(client, project, code),
+        d.brief ? h('details', { class: 'card' }, h('summary', {}, 'Brief'), md(d.brief)) : null,
+        d.comments.length ? h('details', { class: 'card' }, h('summary', {}, `Deck comments · ${d.comments.filter((c) => !c.resolved).length} open`), ...d.comments.map((c) => h('p', { class: c.resolved ? 'muted' : '' }, h('b', {}, c.author ?? 'Comment'), ' ', c.body, c.resolved ? ' (resolved)' : ''))) : null,
+        Object.keys(d.deck_images).length ? h('details', { class: 'card' }, h('summary', {}, 'From the working deck'),
+          ...Object.entries(d.deck_images).map(([role, shas]) => h('div', {}, h('p', { class: 'muted' }, `${role[0].toUpperCase()}${role.slice(1)} · ${shas.length}`), h('div', { class: 'strip' }, ...shas.map((s) => h('a', { href: media(s), target: '_blank', rel: 'noopener' }, h('img', { src: media(s), alt: role, loading: 'lazy' }))))))) : null)));
+  // Keyboard review on the grid.
+  const tiles = [...grid.children];
+  if (tiles.length) tiles[Math.min(ui.focus, tiles.length - 1)].focus({ preventScroll: true });
+}
+
+/**
+ * What each status can move to. Select is the user's call; Refine records the team's; Submit marks
+ * a version sent to the client; Final is the client's sign-off. Client feedback sends it to Refine.
+ */
+function actionsFor(status) {
+  return {
+    new: [['select', 'Select', 'ok'], ['reject', 'Reject', 'bad']],
+    selected: [['submit', 'Submit', 'ok'], ['refine', 'Refine', ''], ['reset', 'Reset', 'quiet'], ['reject', 'Reject', 'bad']],
+    refine: [['submit', 'Submit', 'ok'], ['select', 'Back to Selected', 'quiet'], ['reject', 'Reject', 'bad']],
+    submitted: [['approve', 'Final', 'ok'], ['refine', 'Feedback: refine', ''], ['reset', 'Reset', 'quiet']],
+    approved: [['refine', 'Refine', 'quiet'], ['reset', 'Reset', 'quiet']],
+    rejected: [['reset', 'Reset', 'quiet']],
+  }[status] ?? [];
+}
+
+function versionTile(v, i, { client, project, code, reload }) {
+  const ref = `${v.id}:${v.output}`;
+  const act = (action) => async (e) => {
+    e?.preventDefault();
+    try {
+      await api('review', { id: v.id, output: v.output, action });
+      ui.focus = i;
+      toast(`${v.name}: ${STATUS[{ select: 'selected', reject: 'rejected', refine: 'refine', submit: 'submitted', approve: 'approved', reset: 'new' }[action]]}`);
+      reload();
+    } catch (err) { toast(err.message, 'bad'); }
+  };
+  const tile = h('article', { class: `vtile${ui.picked.has(ref) ? ' picked' : ''}`, tabindex: '0', 'aria-label': `${v.name}, ${STATUS[v.status]}` },
+    h('a', { href: `#/image/${v.id}/${v.output}`, class: 'pic', tabindex: '-1' }, thumb(v.sha, v.caption ?? v.name)),
+    h('div', { class: 'meta' },
+      h('div', { class: 'row' }, h('b', {}, v.name), h('span', { class: 'muted small' }, [day(v.created), v.model].filter(Boolean).join(' · ')), h('span', { class: 'grow' }),
+        h('label', { class: 'pick', title: 'Tick to compare' }, h('input', { type: 'checkbox', checked: ui.picked.has(ref), onchange: (e) => { e.target.checked ? ui.picked.add(ref) : ui.picked.delete(ref); reload(); } }), 'Compare')),
+      v.caption || v.instruction ? h('p', { class: 'what', title: v.instruction ?? '' }, v.caption ?? v.instruction) : null,
+      ...(v.comments ?? []).slice(-2).map((c) => h('p', { class: 'small clip', title: c.note }, h('b', {}, c.author), ' ', c.note)),
+      h('div', { class: 'row actions' },
+        ...actionsFor(v.status).map(([a, l, cls]) => h('button', { class: cls, onclick: act(a) }, l)),
+        h('span', { class: 'grow' }),
+        h('button', { class: 'quiet', onclick: () => changeDialog(v, { client, project, code }) }, 'Change…'))));
+  tile.addEventListener('keydown', (e) => {
+    if (e.target !== tile || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const sib = (dir) => { const all = [...tile.parentElement.children]; const n = all[all.indexOf(tile) + dir]; if (n) { n.focus(); ui.focus = all.indexOf(n); } };
+    const can = (a) => actionsFor(v.status).some(([x]) => x === a);
+    if (k === 'arrowright' || k === 'arrowdown') { e.preventDefault(); sib(1); }
+    else if (k === 'arrowleft' || k === 'arrowup') { e.preventDefault(); sib(-1); }
+    else if (k === 's' && can('select')) act('select')(e);
+    else if (k === 'r' && can('reject')) act('reject')(e);
+    else if (k === 'u' && can('reset')) act('reset')(e);
+    else if (k === 'b' && can('submit')) act('submit')(e);
+    else if (k === 'f' && can('approve')) act('approve')(e);
+    else if (k === 'e') { e.preventDefault(); changeDialog(v, { client, project, code }); }
+    else if (k === 'enter') location.hash = `#/image/${v.id}/${v.output}`;
+  });
+  return tile;
+}
+
+/** Make a changed version: Regenerate (a new image from the same prompt with the change), or Edit this image. */
+function changeDialog(v, { client, project }) {
+  const ask = h('textarea', { placeholder: 'What should change? e.g. "warmer light, smaller bottle"', 'aria-label': 'What should change', rows: 4 });
+  const n = h('select', { 'aria-label': 'How many' }, ...[1, 2, 3].map((x) => h('option', { value: x }, `${x} image${x > 1 ? 's' : ''}`)));
+  const dlg = h('dialog', { class: 'dlg' });
+  const go = (kind) => async () => {
+    if (!ask.value.trim()) return ask.focus();
+    await api('runs', { kind, text: ask.value, id: v.id, output: v.output, client, project, n: Number(n.value) });
+    dlg.close();
+    toast(kind === 'refine' ? 'Editing…' : 'Regenerating…');
+    poll();
+  };
+  dlg.append(
+    h('div', { class: 'row' }, h('img', { src: media(v.sha), alt: '', class: 'mini' }), h('div', { class: 'col' }, h('b', {}, `Change ${v.name}`), h('span', { class: 'muted small' }, 'Regenerate makes a new image from the same prompt with only this part replaced. Edit changes this image directly.'))),
+    ask,
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: go('regenerate') }, 'Regenerate'), n, h('button', { onclick: go('refine') }, 'Edit this image'), h('button', { onclick: go('direction') }, 'New direction'), h('span', { class: 'grow' }), h('button', { class: 'quiet', onclick: () => dlg.close() }, 'Cancel')));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  ask.focus();
+}
+
+function newImageCard(client, project, code) {
+  const ask = h('textarea', { placeholder: `Describe a new image for ${code}… (the brief, products and brand rules are used automatically)`, 'aria-label': 'New image', rows: 3 });
+  const n = h('select', { 'aria-label': 'How many' }, ...[1, 2, 3, 4].map((x) => h('option', { value: x }, `${x} image${x > 1 ? 's' : ''}`)));
+  return h('div', { class: 'card' }, h('h3', {}, 'New image'), ask, h('div', { class: 'row', style: 'margin-top:8px' }, n, h('button', { class: 'primary', onclick: async () => {
+    if (!ask.value.trim()) return ask.focus();
+    await api('runs', { kind: 'new', text: ask.value, client, project, deliverable: code, n: Number(n.value) });
+    ask.value = '';
+    toast('Making…');
+    poll();
+  } }, 'Make')));
 }
 
 /** Changes requested (deliverable.yaml review_notes): tick off, remove, add. */
-function notesCard(client, project, code, d) {
+function notesCard(client, project, code, d, open) {
   const notes = d.review_notes ?? [];
   const edit = async (body) => {
     await api('notes', { client, project, deliverable: code, ...body });
     deliverableView(client, project, code);
   };
   const text = h('input', { placeholder: 'A change to make, e.g. "warmer light, less shadow"', 'aria-label': 'New change', class: 'grow' });
-  const from = h('input', { placeholder: 'From', 'aria-label': 'From', size: 9 });
+  const from = h('input', { placeholder: 'From', 'aria-label': 'From', size: 8 });
   const add = () => text.value.trim() && edit({ action: 'add', change: text.value, from: from.value });
   text.addEventListener('keydown', (e) => e.key === 'Enter' && add());
-  const open = notes.filter((n) => !n.done).length;
   return h('div', { class: 'card notes' },
     h('h3', {}, `Changes requested${notes.length ? ` · ${open} open` : ''}`),
     notes.length ? h('ul', {}, ...[...notes].reverse().map((n) => h('li', { class: n.done ? 'done' : '' },
@@ -229,55 +382,15 @@ function notesCard(client, project, code, d) {
     h('div', { class: 'row' }, text, from, h('button', { onclick: add }, 'Add')));
 }
 
-/** Every version of the asset with Approve / Reject and a tweak comment, without opening each image. */
-function reviewCard(client, project, code, d) {
-  const all = d.versions ?? [];
-  const show = ui.vfilter ?? 'new';
-  const list = all.filter((v) => (show === 'all' ? true : show === 'kept' ? v.status !== 'rejected' : v.status === show));
-  const counts = Object.fromEntries(['new', 'approved', 'rejected'].map((s) => [s, all.filter((v) => v.status === s).length]));
-  const filters = h('div', { class: 'filters' }, ...[['new', `Needs review ${counts.new}`], ['approved', `Approved ${counts.approved}`], ['kept', 'Not rejected'], ['rejected', `Rejected ${counts.rejected}`], ['all', 'All']].map(([v, l]) =>
-    h('button', { 'aria-pressed': String(show === v), onclick: () => ((ui.vfilter = v), deliverableView(client, project, code)) }, l)));
-  const tile = (v) => {
-    const note = h('input', { placeholder: 'Tweak…', 'aria-label': `Comment on ${v.name}`, class: 'grow' });
-    const act = (action, extra = {}) => async (e) => {
-      e.preventDefault();
-      e.target.disabled = true;
-      await api('review', { id: v.id, output: v.output, action, ...extra });
-      deliverableView(client, project, code);
-    };
-    const send = (e) => note.value.trim() && act('comment', { note: note.value })(e);
-    note.addEventListener('keydown', (e) => e.key === 'Enter' && send(e));
-    return h('div', { class: 'tile vtile' },
-      h('a', { href: `#/image/${v.id}/${v.output}` }, thumb(v.sha, v.name)),
-      h('div', { class: 'cap col' },
-        h('span', { class: 'row' }, h('b', {}, v.name), h('span', { class: 'grow' }), badge(v.status)),
-        v.instruction ? h('span', { class: 'muted clip', title: v.instruction }, v.instruction) : null,
-        ...(v.comments ?? []).slice(-2).map((c) => h('span', { class: 'clip', title: c.note }, h('b', {}, c.author), ' ', c.note)),
-        h('div', { class: 'row' }, note, h('button', { onclick: send, 'aria-label': 'Add comment' }, '↵')),
-        h('div', { class: 'row' },
-          v.status === 'approved' ? null : h('button', { class: 'ok', onclick: act('approve') }, 'Approve'),
-          v.status === 'rejected' ? null : h('button', { class: 'bad', onclick: act('reject') }, 'Reject'))));
-  };
-  return h('div', { class: 'card' },
-    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, `Review · ${all.length} version${all.length === 1 ? '' : 's'}`)),
-    filters,
-    list.length ? h('div', { class: 'grid small' }, ...list.map(tile)) : h('p', { class: 'muted' }, 'Nothing here.'));
-}
-
 // ---------- All images (flat board) ----------
 async function allImages() {
   const s = await api(`state?status=${enc(ui.filter)}`);
   setMeta(s);
   crumbs({ label: 'Clients', href: '#/' }, { label: 'All images' });
-  const filters = h('div', { class: 'filters' }, ...[['', 'All'], ['new', 'Needs review'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([v, l]) => h('button', { 'aria-pressed': String(ui.filter === v), onclick: () => ((ui.filter = v), allImages()) }, l)));
-  const compareBtn = h('button', { disabled: ui.picked.size < 2, onclick: () => (location.hash = `#/compare/${[...ui.picked].join(',')}`) }, `Compare ${ui.picked.size || ''}`.trim());
-  $('#view').replaceChildren(h('div', { class: 'row' }, filters, h('span', { class: 'grow' }), compareBtn),
-    s.tiles.length ? h('div', { class: 'grid' }, ...s.tiles.map((t) => {
-      const key = `${t.id}:0`;
-      return h('a', { class: `tile${ui.picked.has(key) ? ' selected' : ''}`, href: `#/image/${t.id}` }, thumb(t.sha, t.prompt ?? ''),
-        h('div', { class: 'cap' }, h('span', {}, [t.client === '_scratch' ? null : t.client, t.deliverable, `v${t.version}`].filter(Boolean).join(' · ')),
-          h('span', { class: 'row' }, badge(t.status), h('input', { type: 'checkbox', 'aria-label': 'Select to compare', checked: ui.picked.has(key), onclick: (e) => e.stopPropagation(), onchange: (e) => { e.target.checked ? ui.picked.add(key) : ui.picked.delete(key); allImages(); } }))));
-    })) : h('div', { class: 'empty' }, 'No images yet.'));
+  const filters = h('div', { class: 'filters' }, ...[['', 'All'], ...TABS.map((t) => [t, STATUS[t]])].map(([v, l]) => h('button', { 'aria-pressed': String(ui.filter === v), onclick: () => ((ui.filter = v), allImages()) }, l)));
+  $('#view').replaceChildren(h('div', { class: 'row' }, filters),
+    s.tiles.length ? h('div', { class: 'grid' }, ...s.tiles.map((t) => h('a', { class: 'tile', href: `#/image/${t.id}` }, thumb(t.sha, t.prompt ?? ''),
+      h('div', { class: 'cap' }, h('span', {}, [t.client === '_scratch' ? null : t.client, t.deliverable, `v${t.version}`].filter(Boolean).join(' · ')), badge(t.status))))) : h('div', { class: 'empty' }, 'No images yet.'));
 }
 
 // ---------- Image ----------
@@ -286,33 +399,14 @@ async function imagePage(id, output = 0) {
   const out = image.outputs[output] ?? image.outputs[0];
   const sha = shas[id]?.[output]?.sha;
   const c = image.client;
-  crumbs({ label: 'Clients', href: '#/' }, { label: c === '_scratch' ? 'No client' : c, href: `#/c/${enc(c)}` }, { label: image.project, href: `#/c/${enc(c)}/p/${enc(image.project)}` }, ...(image.deliverable ? [{ label: image.deliverable, href: `#/c/${enc(c)}/p/${enc(image.project)}/d/${enc(image.deliverable)}` }] : []), { label: `v${image.version}` });
+  const back = image.deliverable ? `#/c/${enc(c)}/p/${enc(image.project)}/d/${enc(image.deliverable)}` : `#/c/${enc(c)}/p/${enc(image.project)}`;
+  crumbs({ label: 'Clients', href: '#/' }, { label: c === '_scratch' ? 'No client' : c, href: `#/c/${enc(c)}` }, { label: image.project, href: `#/c/${enc(c)}/p/${enc(image.project)}` }, ...(image.deliverable ? [{ label: image.deliverable, href: back }] : []), { label: `${id.slice(-6)}${image.outputs.length > 1 ? ` · ${output + 1}` : ''}` });
   const act = (action, extra = {}) => async () => {
     await api('review', { id, output, action, ...extra });
     imagePage(id, output);
   };
-  const ask = h('textarea', { placeholder: 'What should change?', 'aria-label': 'Refine' });
-  const run = (kind) => async () => {
-    if (!ask.value.trim()) return ask.focus();
-    await api('runs', { kind, text: ask.value, id, output, client: c, project: image.project });
-    ask.value = '';
-    poll();
-  };
   const comment = h('input', { placeholder: 'Comment', 'aria-label': 'Comment', class: 'grow' });
-  const check = image.checks?.[output];
-  const checkCard = h('div', { class: 'card' },
-    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, 'Check'), h('span', { class: 'grow' }),
-      h('button', { onclick: async () => { await api('runs', { kind: 'check', text: '', id, output, client: c, project: image.project }); poll(); } }, check ? 'Check again' : 'Check')),
-    check
-      ? h('div', {},
-          h('p', {}, h('b', {}, { meets_brief: 'Meets the brief', needs_changes: 'Needs changes', cant_check: "Couldn't check" }[check.verdict] ?? check.verdict), check.overall != null ? h('span', { class: 'muted' }, ` · ${check.overall} / 5`) : null),
-          check.summary ? h('p', { class: 'muted' }, check.summary) : null,
-          ...Object.entries(check.scores ?? {}).filter(([, v]) => v?.score != null && v.score < 4).map(([k, v]) => h('p', {}, h('span', { class: 'badge' }, `${k.replace('_', ' ')} ${v.score}`), ' ', v.note)),
-          ...(check.labels ?? []).filter((l) => l.ok === false).map((l) => h('p', { class: 'bad' }, `Label: reads “${l.read}”${l.expected ? `, should be “${l.expected}”` : ''}`)),
-          ...(check.issues ?? []).map((i) => h('p', {}, typeof i === 'string' ? i : `${i.product ? `${i.product}: ` : ''}${i.problem ?? ''}`)),
-          ...(check.suggestions ?? []).map((s) => h('div', { class: 'row' }, h('span', { class: 'grow' }, s), h('button', { onclick: () => { ask.value = s; ask.focus(); } }, 'Use'))))
-      : h('p', { class: 'muted' }, 'Reviews the image against the brief, brand rules and product photos.'));
-
+  const v = { id, output, sha, name: `${id.slice(-6)}${image.outputs.length > 1 ? ` · ${output + 1}` : ''}` };
   $('#view').replaceChildren(
     h('div', { class: 'image' },
       h('div', { class: 'stage' },
@@ -320,21 +414,19 @@ async function imagePage(id, output = 0) {
         image.outputs.length > 1 ? h('div', { class: 'outs' }, ...image.outputs.map((o, i) => h('img', { src: media(shas[id][i].sha), class: i === output ? 'on' : '', alt: `Option ${i + 1}`, onclick: () => (location.hash = `#/image/${id}/${i}`) }))) : null),
       h('div', { class: 'side' },
         h('div', { class: 'card' },
-          h('div', { class: 'row' }, h('b', {}, `Version ${image.version}`), badge(out.status), h('span', { class: 'grow' }),
-            h('button', { class: 'ok', onclick: act('approve') }, 'Approve'), h('button', { class: 'bad', onclick: act('reject') }, 'Reject'), h('button', { onclick: act('like'), 'aria-label': 'Like' }, '♥')),
+          h('div', { class: 'row' }, h('b', {}, v.name), badge(out.status), h('span', { class: 'grow' }), h('a', { class: 'link', href: back }, 'Back to asset')),
+          h('div', { class: 'row actions', style: 'margin-top:10px' }, ...actionsFor(out.status).map(([a, l, cls]) => h('button', { class: cls, onclick: act(a) }, l)), h('span', { class: 'grow' }), h('button', { onclick: () => changeDialog(v, { client: c, project: image.project }) }, 'Change…')),
           image.what_changed ? h('p', {}, h('span', { class: 'muted' }, 'What changed: '), image.what_changed) : null,
           image.instruction ? h('p', { class: 'muted' }, `“${image.instruction}”`) : null),
-        checkCard,
-        h('div', { class: 'card' }, h('h3', {}, 'Refine'), ask, h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'primary', onclick: run('refine') }, 'Refine'), h('button', { onclick: run('direction') }, 'New direction'), h('span', { class: 'grow' }), h('button', { onclick: () => (location.hash = `#/compare/${versions.slice(-2).map((v) => `${v.id}:0`).join(',')}`), disabled: versions.length < 2 }, 'Compare last two'))),
-        h('div', { class: 'card' }, h('h3', {}, 'History'),
-          h('div', { class: 'versions' }, ...[...versions].reverse().map((v) => h('a', { class: `version${v.id === id ? ' on' : ''}`, href: `#/image/${v.id}` },
-            h('img', { src: media(shas[v.id]?.[0]?.sha), alt: '' }),
-            h('span', {}, `v${v.version}${v.kind === 'upscale' ? ' · upscaled' : ''}`, h('small', {}, v.what_changed ?? (v.version === 1 ? 'First version' : ''))),
-            badge(v.outputs[0]?.status ?? 'new'))))),
         h('div', { class: 'card' }, h('h3', {}, 'Comments'),
           ...(image.comments[output] ?? []).map((cm) => h('p', {}, h('b', {}, cm.author), ' ', cm.note)),
           h('div', { class: 'row' }, comment, h('button', { onclick: async () => { if (comment.value.trim()) await act('comment', { note: comment.value })(); } }, 'Add'))),
-        h('details', { class: 'card' }, h('summary', {}, 'Details'),
+        versions.length > 1 ? h('div', { class: 'card' }, h('h3', {}, 'History'),
+          h('div', { class: 'versions' }, ...[...versions].reverse().map((x) => h('a', { class: `version${x.id === id ? ' on' : ''}`, href: `#/image/${x.id}` },
+            h('img', { src: media(shas[x.id]?.[0]?.sha), alt: '' }),
+            h('span', {}, `v${x.version}${x.kind === 'upscale' ? ' · upscaled' : ''}`, h('small', {}, x.what_changed ?? (x.version === 1 ? 'First version' : ''))),
+            badge(x.outputs[0]?.status ?? 'new'))))) : null,
+        h('details', { class: 'card' }, h('summary', {}, 'Prompt and details'),
           h('pre', {}, [`Prompt: ${image.prompt ?? ''}`, `Model: ${image.provider} ${image.model ?? ''}`, `Settings: ${JSON.stringify(image.settings)}`, `Inputs: ${image.inputs.map((i) => `${i.role}${i.note ? ` (${i.note})` : ''}`).join(', ') || 'none'}`, `Cost: $${image.cost_usd ?? 0}`, `Id: ${image.id}`].join('\n'))))));
 }
 
@@ -348,15 +440,16 @@ async function comparePage(spec) {
   crumbs({ label: 'Clients', href: '#/' }, { label: 'Compare' });
   const diff = r.prompt_diff ? h('p', { class: 'diff' }, ...r.prompt_diff.map((d) => (d.op === '=' ? d.text : h(d.op === '-' ? 'del' : 'ins', {}, d.text)))) : null;
   $('#view').replaceChildren(
+    h('div', { class: 'row head' }, h('h2', {}, 'Compare'), h('span', { class: 'grow' }), h('button', { onclick: () => { ui.picked.clear(); history.back(); } }, 'Done')),
     h('div', { class: 'compare' }, ...r.items.map((it) => h('div', { class: 'card' },
       h('a', { href: `#/image/${it.id}/${it.output}` }, h('img', { src: media(it.file?.match(/([0-9a-f]{64})/)?.[1]), alt: '' })),
-      h('div', { class: 'row', style: 'margin-top:8px' }, h('b', {}, `v${it.version}`), badge(it.status ?? 'new'), h('span', { class: 'grow' }),
-        h('button', { class: 'primary', onclick: async () => { await api('compare', { items, pick: { id: it.id, output: it.output } }); ui.picked.clear(); location.hash = `#/image/${it.id}/${it.output}`; } }, 'Pick this'))))),
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('b', {}, `${it.id.slice(-6)}${it.output ? ` · ${it.output + 1}` : ''}`), badge(it.status ?? 'new'), h('span', { class: 'grow' }),
+        h('button', { class: 'ok', onclick: async () => { await api('review', { id: it.id, output: it.output, action: 'select' }); toast('Selected'); comparePage(spec); } }, 'Select'))))),
     diff ? h('div', { class: 'card', style: 'margin-top:16px' }, h('h3', {}, 'Prompt changes'), diff) : null);
 }
 
 // ---------- Runs ----------
-const RUN_LABEL = { new: 'New image', refine: 'Refine', direction: 'New direction', check: 'Check', organise: 'Organise inbox' };
+const RUN_LABEL = { new: 'New image', refine: 'Edit', direction: 'New direction', regenerate: 'Regenerate', check: 'Check', organise: 'Organise inbox' };
 function renderRuns(runs) {
   const recent = runs.filter((r) => ['queued', 'running'].includes(r.status) || Date.now() - new Date(r.finished ?? r.created).getTime() < 60_000);
   $('#runs').replaceChildren(...recent.slice(0, 4).map((r) => h('div', { class: `run ${r.status}` },

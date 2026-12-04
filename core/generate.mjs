@@ -161,6 +161,13 @@ export async function makeImage(input) {
   const { lookForCode, lookPromptBlock } = await import('./looks.mjs');
   const look = kind === 'image' && use_look !== false && base.deliverable ? lookForCode(client, project, base.deliverable) : null;
   if (look) base.look_used = { name: look.name, file: look.file };
+  // The asset's creative direction (direction.yaml) isn't added to the prompt (the agent writes the prompt
+  // from it and the person approves it); the record says which revision it was written from.
+  if (kind !== 'upscale' && base.deliverable && client !== SCRATCH) {
+    const { readDirection } = await import('./directions.mjs');
+    const dir = (() => { try { return readDirection(client, project, base.deliverable); } catch { return null; } })();
+    if (dir) base.direction_used = { rev: dir.rev ?? 0, status: dir.status ?? 'draft', ...(dir.status !== 'approved' ? { warning: 'direction not approved yet' } : {}) };
+  }
   const sendPrompt = [prompt, identity, look ? lookPromptBlock(look, base.deliverable) : null].filter(Boolean).join('\n\n');
   const refs = loaded.map((l) => ({ data: l.data, mime: l.mime, role: l.role }));
   let result;
@@ -193,15 +200,14 @@ async function productIdentity(client, loaded) {
     if (c.from) bySha.set(c.from, p);
   }
   const lines = [];
-  // One product: the photo says it all; describing its shape too can fight the photo. Shapes only help
-  // tell several products apart.
-  const several = loaded.filter((l) => l.role === 'product').length > 1;
+  // The shape is always given, even for one product: with the photo alone, models drift on details
+  // like which way a slanted cap runs. The prompt itself still describes placement only.
   loaded.forEach((l, i) => {
     if (l.role !== 'product') return;
     const p = bySha.get(l.sha);
     if (!p || (!p.shape && !p.label_text && !p.size)) return;
     // Size is always given (even for one product): a photo on white shows no scale.
-    lines.push(`- Reference image ${i + 1} is ${p.name}${several && p.shape ? `: ${p.shape}` : ''}.${p.size ? ` Real size: ${p.size}.` : ''}${p.label_text ? ` Its front label reads exactly, top to bottom, line by line: ${p.label_text}.` : ''}`);
+    lines.push(`- Reference image ${i + 1} is ${p.name}${p.shape ? `: ${p.shape}` : ''}.${p.size ? ` Real size: ${p.size}.` : ''}${p.label_text ? ` Its front label reads exactly, top to bottom, line by line: ${p.label_text}.` : ''}`);
   });
   return lines.length ? `PRODUCT REFERENCES (reproduce each exactly as photographed: shape, cap, finish, colours, and every label line letter for letter):\n${lines.join('\n')}` : null;
 }

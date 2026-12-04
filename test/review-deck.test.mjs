@@ -105,7 +105,7 @@ test('review deck: concept board directions get letters, resolve refs by sha or 
   const built = await buildReviewDeck(slug, p);
   const b01 = built.data.assets.find((x) => x.code === 'B01');
   assert.equal(b01.board.length, 4);
-  assert.equal(built.slides, 1 + 1 + 2 + 1); // two board slides (3 + 1 directions)
+  assert.equal(built.slides, 1 + 1 + 1 + 1); // the concept board is one slide, all four directions on it
 });
 
 test('review deck: a project look adds a Scene guide section (scene + colours, then lettered options) before the assets', async () => {
@@ -132,4 +132,141 @@ test('review deck: a project look adds a Scene guide section (scene + colours, t
   const keys = sections.map((s) => s.key);
   assert.deepEqual(keys, ['cover', 'overview', 'scene:looks/beach.yaml', 'asset:S01']); // a look for no asset in the deck is left out
   assert.equal(sections[2].slides.length, 1 + 2); // the scene, then options 3 + 1
+});
+
+test('review deck: one asset can have a round entry per concept, each with its own title and slides (3 options per slide)', async () => {
+  const ws = await import('../core/workspace.mjs');
+  const { runOp } = await import('../core/ops.mjs');
+  const fsu = await import('../core/fsutil.mjs');
+  const { listGenerations } = await import('../core/records.mjs');
+  const { buildSections } = await import('../core/review-deck.mjs');
+  const slug = ws.createClient('Roundco');
+  const p = ws.ensureProject(slug, 'Spring');
+  const d = ws.deliverableDir(slug, p, 'R01', { title: 'Hero', create: true });
+  const ddir = typeof d === 'string' ? d : d.dir;
+  const ids = [];
+  for (const prompt of ['prev a', 'prev b', 'a1', 'a2', 'b1', 'b2', 'b3', 'b4']) ids.push((await runOp('image_generate', { prompt, client: slug, project: 'Spring', deliverable: 'R01' })).id);
+  for (const g of listGenerations({ client: slug, project: p })) {
+    const f = path.join(t.ws, 'clients', slug, 'projects', p, '_records', 'generations', `${g.id}.yaml`);
+    fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
+  }
+  const yf = path.join(ddir, 'deliverable.yaml');
+  const ref = (id) => `${id}:0`;
+  fsu.writeYamlAtomic(yf, { ...(fsu.readYaml(yf, {}) ?? {}), code: 'R01', rounds: [
+    { round: 'Round 2', title: 'Glass lab', previous: ref(ids[0]), options: [ref(ids[2]), ref(ids[3])] },
+    { round: 'Round 2', title: 'Lab depth', previous: ref(ids[1]), refs: [listGenerations({ client: slug, project: p }).find((g) => g.id === ids[0]).outputs[0].sha], options: ids.slice(4).map(ref) },
+  ] });
+  const pf = path.join(t.ws, 'clients', slug, 'projects', p, 'project.yaml');
+  fsu.writeYamlAtomic(pf, { ...fsu.readYaml(pf), links: { review_deck: { rounds: [{ name: 'Round 2', assets: ['R01'] }] } } });
+  const { sections } = await buildSections(slug, p, { only: ['R01'], rounds: [{ name: 'Round 2', assets: ['R01'] }] });
+  const keys = sections.map((s) => s.key).filter((k) => k.startsWith('round:'));
+  assert.deepEqual(keys, ['round:Round 2', 'round:Round 2:R01', 'round:Round 2:R01:2']); // the first keeps its old key
+  const [first, second] = sections.filter((s) => s.key.startsWith('round:Round 2:'));
+  assert.equal(first.slides.length, 1);
+  assert.equal(second.slides.length, 2); // 4 options: 3, then 1
+  const texts = (s) => s.elements.filter((e) => e.type === 'text').map((e) => [e.text].flat().map((x) => x?.text ?? x).join(''));
+  assert.ok(texts(first.slides[0]).some((x) => /ROUND 2 {2}· {2}GLASS LAB/.test(x)));
+  assert.ok(texts(second.slides[1]).some((x) => /LAB DEPTH {2}· {2}2 OF 2/.test(x)));
+  // The reference sits under the previous version on every slide of the round: previous + ref + 3 options.
+  assert.ok(texts(second.slides[1]).includes('REFERENCE'));
+  assert.equal(second.slides[0].elements.filter((e) => e.type === 'image').length, 1 + 1 + 3);
+  assert.ok(!texts(first.slides[0]).includes('REFERENCE'));
+});
+
+test('review deck: rejected round options are left out; the team deck shows rounds newest first, chosen versions only, then Chosen earlier and Final', async () => {
+  const ws = await import('../core/workspace.mjs');
+  const { runOp } = await import('../core/ops.mjs');
+  const fsu = await import('../core/fsutil.mjs');
+  const { listGenerations, addReview } = await import('../core/records.mjs');
+  const { buildSections } = await import('../core/review-deck.mjs');
+  const slug = ws.createClient('Teamco');
+  const p = ws.ensureProject(slug, 'Spring');
+  const d = ws.deliverableDir(slug, p, 'T01', { title: 'Hero', create: true });
+  const ddir = typeof d === 'string' ? d : d.dir;
+  const ids = [];
+  for (const prompt of ['prev', 'r2 a', 'r2 b', 'r3 a', 'r3 b', 'early pick', 'signed off', 'new pick']) ids.push((await runOp('image_generate', { prompt, client: slug, project: 'Spring', deliverable: 'T01' })).id);
+  for (const g of listGenerations({ client: slug, project: p })) {
+    const f = path.join(t.ws, 'clients', slug, 'projects', p, '_records', 'generations', `${g.id}.yaml`);
+    fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
+  }
+  const ref = (id) => `${id}:0`;
+  const set = (id, action) => addReview({ target: id, output: 0, action });
+  set(ids[0], 'refine');
+  set(ids[1], 'select');
+  set(ids[2], 'reject');
+  set(ids[3], 'select');
+  set(ids[5], 'refine');
+  set(ids[6], 'approve');
+  set(ids[7], 'select');
+  const yf = path.join(ddir, 'deliverable.yaml');
+  fsu.writeYamlAtomic(yf, { ...(fsu.readYaml(yf, {}) ?? {}), code: 'T01', rounds: [
+    { round: 'Round 2', previous: ref(ids[0]), options: [ref(ids[1]), ref(ids[2])] },
+    { round: 'Round 3', previous: ref(ids[1]), options: [ref(ids[3]), ref(ids[4])] },
+  ] });
+  const rounds = [{ name: 'Round 2', assets: ['T01'] }, { name: 'Round 3', assets: ['T01'] }];
+  const labels = (secs, key) => secs.find((s) => s.key === key).slides.flatMap((s) => s.elements.filter((e) => e.type === 'text').map((e) => [e.text].flat().map((x) => x?.text ?? x).join('')));
+  const short = (id) => id.slice(-6);
+
+  // Draft: the rejected Round 2 option is gone; Needs review options still show.
+  const draft = (await buildSections(slug, p, { only: ['T01'], rounds })).sections;
+  assert.ok(!labels(draft, 'round:Round 2:T01').some((x) => x.includes(short(ids[2]))));
+  assert.ok(labels(draft, 'round:Round 3:T01').some((x) => x.includes(short(ids[4]))));
+  assert.ok(draft.some((s) => s.key === 'overview'));
+
+  // Team: no overview or history; Round 3 before Round 2; only Selected / Refine / Final options.
+  const team = (await buildSections(slug, p, { only: ['T01'], rounds, mode: 'team' })).sections;
+  const keys = team.map((s) => s.key);
+  assert.ok(!keys.includes('overview') && !keys.some((k) => k.startsWith('asset:')));
+  assert.ok(keys.indexOf('round:Round 3') < keys.indexOf('round:Round 2'));
+  assert.ok(labels(team, 'round:Round 3:T01').some((x) => x.includes(short(ids[3]))));
+  assert.ok(!labels(team, 'round:Round 3:T01').some((x) => x.includes(short(ids[4])))); // Needs review: not for the team
+  assert.ok(keys.includes(`team:Chosen earlier:T01:${ids[5]}:0`));
+  assert.ok(keys.includes(`team:Final:T01:${ids[6]}:0`));
+  assert.ok(keys.includes(`team:Selected for the team:T01:${ids[7]}:0`)); // Selected, but in no round
+  assert.ok(keys.indexOf('team:Selected for the team') < keys.indexOf('team:Final'));
+  assert.ok(!keys.some((k) => k.includes(`${ids[0]}:0`) && k.startsWith('team:'))); // already shown as a round's previous
+  assert.ok(team.filter((s) => s.code).every((s) => s.code === 'T01')); // every asset section says which asset it is
+});
+
+test('review deck: a direction with refs shows them on the left of every slide, three versions per slide', async () => {
+  const ws = await import('../core/workspace.mjs');
+  const fsu = await import('../core/fsutil.mjs');
+  const { runOp } = await import('../core/ops.mjs');
+  const { listGenerations } = await import('../core/records.mjs');
+  const { buildSections } = await import('../core/review-deck.mjs');
+  const slug = ws.createClient('Refco');
+  const p = ws.ensureProject(slug, 'Autumn');
+  const d = ws.deliverableDir(slug, p, 'G01', { title: 'Pour', create: true });
+  const ddir = typeof d === 'string' ? d : d.dir;
+  fs.mkdirSync(path.join(ddir, 'references'), { recursive: true });
+  pngFile(path.join(ddir, 'references'), 'opt.png');
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push((await runOp('image_generate', { prompt: `p${i}`, client: slug, project: 'Autumn', deliverable: 'G01', instruction: `G01 try ${i}` })).id);
+  for (const g of listGenerations({ client: slug, project: p })) {
+    const f = path.join(t.ws, 'clients', slug, 'projects', p, '_records', 'generations', `${g.id}.yaml`);
+    fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
+  }
+  const yf = path.join(ddir, 'deliverable.yaml');
+  fsu.writeYamlAtomic(yf, {
+    ...(fsu.readYaml(yf, {}) ?? {}),
+    code: 'G01',
+    review_groups: [
+      { name: 'With ref', versions: ids.slice(0, 4).map((x) => x.slice(-6)), refs: ['references/opt.png', 'references/missing.png'] },
+      { name: 'No ref', versions: [ids[4].slice(-6)] },
+    ],
+  });
+  const { sections } = await buildSections(slug, p, { only: ['G01'] });
+  const slides = sections.find((s) => s.key === 'asset:G01').slides;
+  const images = (s) => s.elements.filter((e) => e.type === 'image');
+  const texts = (s) => s.elements.filter((e) => e.type === 'text').map((e) => [].concat(e.text).map((x) => (typeof x === 'string' ? x : x.text)).join(''));
+  const withRef = slides.filter((s) => texts(s).some((x) => x.includes('WITH REF')));
+  assert.equal(withRef.length, 2); // 4 versions: 3 + 1
+  assert.equal(images(withRef[0]).length, 1 + 3); // the ref (missing one dropped) + three versions
+  assert.equal(images(withRef[1]).length, 1 + 1); // the ref repeats on the second slide
+  assert.ok(texts(withRef[0]).includes('REFERENCE'));
+  const refImg = images(withRef[0])[0];
+  assert.ok(images(withRef[0]).slice(1).every((e) => e.x > refImg.x + refImg.w)); // versions sit to the right of the ref
+  const noRef = slides.filter((s) => texts(s).some((x) => x.includes('NO REF')));
+  assert.equal(noRef.length, 1);
+  assert.ok(!texts(noRef[0]).includes('REFERENCE')); // groups without refs keep the plain grid
 });

@@ -80,7 +80,7 @@ export const layout = {
 };
 
 // Folder names inside a project that are never deliverables.
-export const PROJECT_RESERVED = new Set(['_records', 'concepts', 'images', 'final', 'versions', 'references']);
+export const PROJECT_RESERVED = new Set(['_records', 'concepts', 'images', 'final', 'versions', 'references', 'looks', 'directions']);
 const CLIENT_DIRS = ['brand/notes', 'products', 'library/references', 'library/past-work', 'library/moodboards', 'decks', 'inbox', 'projects'];
 
 export function listClients() {
@@ -174,15 +174,26 @@ export function allProjects() {
 
 export const codeOf = (folder) => String(folder).match(/^([A-Za-z0-9]+)/)?.[1] ?? folder;
 
-/** Every deliverable folder in a project: [{ code, folder, dir }]. */
+/**
+ * A group folder people use to sort a project's assets, e.g. "01 Working", "02 Approved", "03 Other":
+ * starts with two digits and a space, "_" or "-", and holds no deliverable.yaml itself.
+ */
+export const isGroupFolder = (dir) => /^\d{2}[ _-]/.test(path.basename(dir)) && !fs.existsSync(path.join(dir, 'deliverable.yaml'));
+
+/** Every deliverable folder in a project, at the top level or one level down in a group folder: [{ code, folder, dir, group, rel }], `rel` being its path inside the project. */
 export function listDeliverables(client, project) {
   const base = projectDir(client, project);
   if (!fs.existsSync(base)) return [];
-  return fs
-    .readdirSync(base)
-    .filter((n) => !n.startsWith('.') && !n.startsWith('_') && !PROJECT_RESERVED.has(n) && fs.statSync(path.join(base, n)).isDirectory())
-    .sort()
-    .map((folder) => ({ code: readYaml(path.join(base, folder, 'deliverable.yaml'), {})?.code ?? codeOf(folder), folder, dir: path.join(base, folder) }));
+  const folders = (dir) => fs.readdirSync(dir).filter((n) => !n.startsWith('.') && !n.startsWith('_') && !PROJECT_RESERVED.has(n) && fs.statSync(path.join(dir, n)).isDirectory());
+  const out = [];
+  for (const n of folders(base)) {
+    const dir = path.join(base, n);
+    if (isGroupFolder(dir)) for (const m of folders(dir)) out.push({ folder: m, dir: path.join(dir, m), group: n });
+    else out.push({ folder: n, dir, group: null });
+  }
+  return out
+    .sort((a, b) => a.folder.localeCompare(b.folder))
+    .map((d) => ({ code: readYaml(path.join(d.dir, 'deliverable.yaml'), {})?.code ?? codeOf(d.folder), ...d, rel: d.group ? `${d.group}/${d.folder}` : d.folder }));
 }
 
 /** The folder for a deliverable code; with `title`, created as <CODE>-<title> when it doesn't exist. */

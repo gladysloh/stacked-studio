@@ -3,8 +3,8 @@ name: image-prompt-craft
 description: Write the prompt an image model (for example Gemini "Nano Banana") renders for a branded key visual, plus its short what/why/how creative direction — built dimension by dimension (camera, composition, lighting, surface and material, colour and mood) and able to take each of those from a reference image. Covers product fidelity, the deliverable's messaging, negatives, text, model quirks, variations and refinements. Use this whenever you write, improve or debug an image-generation prompt, when a reference should drive the angle, light or composition, or when an image came out wrong and you need to work out why.
 metadata:
   area: image
-  version: "1.1.0"
-  tools: [image_generate, image_edit, client_context, shot_library]
+  version: "1.3.0"
+  tools: [image_generate, image_edit, prompt_from_image, client_context, shot_library]
 ---
 
 # Image prompt craft
@@ -35,6 +35,13 @@ Every image is decided along five dimensions. Each has its own vocabulary file. 
 
 When a reference and the direction disagree on a dimension, the direction wins, and you must state the new value explicitly. An unstated dimension silently follows the reference image.
 
+**Letting Gemini read it (`prompt_from_image`).** To recreate the look of a reference or an earlier version, have Gemini 3.1 Pro read it and write the starting prompt. Its wording is the vocabulary Nano Banana understands best. The default instruction already leaves out label text and brand names. Then adapt the result:
+- remove any label line or product name that slipped in (these get printed on the label or make the model rearrange it);
+- add the product's locked description, such as a verbatim cap paragraph;
+- keep the inputs to product shots only. The reference is read, never passed to `image_generate`.
+
+Show the adapted prompt to the person before generating.
+
 ## Method
 1. **Product identity comes from the image, not your words.** Name the product and stop. Never describe its packaging, colour, label or typography; the attached photo is the identity, and words compete with it. In a multi-product shot, a short *visual handle* to tell products apart ("the gold tube with the brown cap") is the only allowed description. Ask for every product to be fully visible unless the direction says otherwise. Pass the product shots that match the deliverable's **Product** first in `references`.
 2. **Put the most fragile thing first.** Lead with the camera line, then product identity and placement, then the rest. The model weighs early words most.
@@ -42,6 +49,14 @@ When a reference and the direction disagree on a dimension, the direction wins, 
    - **Reference attached → terse.** Camera, subject (with true materials), environment, lighting, mood, once each. Don't restate what the reference already carries unless you're changing it.
    - **No reference → full spec,** in this order: camera, photographic style, subject and product, composition, background and surface, lighting, palette and brand constraints, the few negatives needed, mood.
 4. **Keep it short.** Aim for about 80–120 words, up to about 200 with several products. Attention fades with length. If it needs more than about 300 words, the shot needs compositing, not a longer prompt.
+
+   **When a prompt is too long** (over about 300 words, or full of repeated or competing instructions), whether the person pasted it or it grew over several regenerates, don't generate with it as it is. Long prompts make the model weigh each instruction lightly: it redraws the packaging from its own idea even with the packshots attached, and it ignores placement written in the middle. In one production case, a 2,000-word prompt kept the real packaging about 2 times in 10. The same scene in 200 words got packaging, labels and placement right on the first try.
+   1. Tell the person the prompt is too long, and why that hurts the result.
+   2. Write a shortened version: about 200 words, one short paragraph per element (products and placement; props or fabric; background elements; background and light), then a few constraints.
+   3. List what you're removing or changing, item by item: duplicates merged, product details the attached photos already carry, wording condensed. **No context is lost.** Every decision in the original (placement, stagger, what covers what, colours, light direction, what to avoid) is still in the short version. If something can't be kept, say so.
+   4. Generate only after the person agrees, unless they've already said to go ahead.
+
+   Once a short prompt works, later regenerates change it in place (step 10).
 5. **The deliverable's messaging.**
    - **Key message:** becomes the image's intent: what the viewer should feel or understand. It is *never* written into the image.
    - **Creative description:** goes into the scene almost word for word.
@@ -87,6 +102,7 @@ Deeper notes from production work:
 - [style-analysis.md](references/style-analysis.md) — turning a style reference into prompt language.
 - [prompt-examples.md](references/prompt-examples.md) — annotated prompts that worked, and why.
 - [composite-workflow.md](references/composite-workflow.md) — when to build a shot in passes (backdrop, then products) instead of one prompt.
+- [lookdev-render.md](references/lookdev-render.md) — **prompting from a layout image** (3D lookdev render, composite, mockup) plus the product photo: one authoritative reference per attribute, Locked / Guided / Enhanced, the template, and production-tested model quirks (named shapes, half shapes, one product source, ignored boxes, label leaks, tilt). Read it whenever an input has role `layout`.
 
 ## The what / why / how note
 One or two sentences each, written for an art director:

@@ -1,11 +1,11 @@
-// Gemini: image models ("Nano Banana"), text embeddings. Plain HTTPS with the person's own key.
+// Gemini: image models ("Nano Banana"), image reading (Gemini Pro writes prompts), text embeddings. Plain HTTPS with the person's own key.
 // Prices are per image, from https://ai.google.dev/gemini-api/docs/pricing (standard tier,
 // checked October 2026). Check them again before relying on them.
 
 export const id = 'gemini';
 export const label = 'Gemini';
 export const keyService = 'gemini';
-export const kinds = ['image', 'upscale', 'embed'];
+export const kinds = ['image', 'upscale', 'embed', 'text'];
 
 // Reference image limits per model, from https://ai.google.dev/gemini-api/docs/image-generation
 // (checked November 2026): 14 in total, split by kind. "style: null" means the model has no
@@ -132,4 +132,51 @@ export const UPSCALE_PROMPT =
   'Reproduce this exact image at higher resolution. Keep composition, framing, colours, lighting, product shape, label text and every detail identical. Only add natural fine detail and sharpness. Do not add, remove or move anything.';
 export async function upscale({ key, source, aspect = '4:5' }) {
   return image({ key, prompt: UPSCALE_PROMPT, n: 1, model: 'gemini-3-pro-image', size: '4K', aspect, references: [source], noText: false });
+}
+
+// Reading images and writing prompts ("Nano Banana + Gemini"). Prices per 1M tokens, paid tier, from
+// https://ai.google.dev/gemini-api/docs/pricing (checked December 2026); thinking tokens bill as output.
+export const TEXT_MODELS = {
+  'gemini-3.1-pro-preview': { label: 'Gemini 3.1 Pro', price: { input: 2, output: 12 } },
+};
+export const DEFAULT_TEXT_MODEL = 'gemini-3.1-pro-preview';
+// A generous ceiling for the budget check before the call (a few images in, a long answer out).
+export const estimateText = ({ model = DEFAULT_TEXT_MODEL }) => {
+  const p = TEXT_MODELS[model]?.price;
+  return p ? (20_000 * p.input + 8_000 * p.output) / 1e6 : 0;
+};
+
+/** Images + an instruction in, text out. One call, never retried, so it never costs twice. */
+export async function text({ key, prompt, references = [], model = DEFAULT_TEXT_MODEL }) {
+  const m = TEXT_MODELS[model];
+  if (!m) throw new Error(`Unknown Gemini text model "${model}". Use one of: ${Object.keys(TEXT_MODELS).join(', ')}.`);
+  const body = {
+    contents: [{ role: 'user', parts: [...references.map((r) => ({ inlineData: { mimeType: r.mime, data: r.data.toString('base64') } })), { text: prompt }] }],
+  };
+  let res;
+  try {
+    res = await fetch(`${base()}/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(180_000),
+    });
+  } catch (err) {
+    throw new Error(`Couldn't reach Gemini (${err.name === 'TimeoutError' ? 'timed out' : 'network error'}).`);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = json?.error?.message || res.statusText;
+    if (res.status === 400 && /api key/i.test(msg)) throw new Error('Gemini refused the key. Check it with: studio keys set gemini');
+    if (res.status === 404) throw new Error(`Gemini doesn't know the model "${model}" (it may have been renamed). ${String(msg).slice(0, 160)}`);
+    throw new Error(`Gemini error ${res.status}: ${String(msg).slice(0, 200)}`);
+  }
+  const cand = json.candidates?.[0];
+  const out = (cand?.content?.parts ?? []).filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join('').trim();
+  if (!out) throw new Error(`Gemini returned no text (reason: ${cand?.finishReason || json.promptFeedback?.blockReason || 'unknown'}).`);
+  const u = json.usageMetadata ?? {};
+  const tokensIn = u.promptTokenCount ?? 0;
+  const tokensOut = (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0);
+  const cost_usd = Number(((tokensIn * m.price.input + tokensOut * m.price.output) / 1e6).toFixed(6));
+  return { text: out, model, cost_usd, usage: { input_tokens: tokensIn, output_tokens: tokensOut } };
 }

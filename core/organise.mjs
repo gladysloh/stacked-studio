@@ -73,7 +73,7 @@ export function desiredTree(client) {
   }
 
   // Projects: per deliverable — references/ (deck inspiration), versions/ (earlier rounds from the
-  // deck + everything made in the studio), final/ (approved). Blank deck crops are skipped.
+  // deck, then everything made in the studio by status), final/ (Final). Blank deck crops are skipped.
   for (const p of listProjects(client)) {
     const deliverables = listDeliverables(client, p.slug);
     for (const d of deliverables) {
@@ -83,8 +83,8 @@ export function desiredTree(client) {
         if (f.blank) continue;
         const role = f.role ?? 'other';
         counts[role] = (counts[role] ?? 0) + 1;
-        if (role === 'visual') put(`projects/${p.slug}/${d.folder}/versions/deck-${two(counts[role])}`, f.sha, f.mime);
-        else put(`projects/${p.slug}/${d.folder}/references/${role}-${two(counts[role])}`, f.sha, f.mime);
+        if (role === 'visual') put(`projects/${p.slug}/${d.rel}/versions/deck-${two(counts[role])}`, f.sha, f.mime);
+        else put(`projects/${p.slug}/${d.rel}/references/${role}-${two(counts[role])}`, f.sha, f.mime);
       }
     }
     // Section mood/overview images, once per project: references/<section>/<role>-NN
@@ -95,7 +95,7 @@ export function desiredTree(client) {
         put(`projects/${p.slug}/references/${sectionSlug(sec.name)}/${im.role}-${two(counts[im.role])}`, im.sha, im.mime);
       }
     }
-    const folderFor = new Map(deliverables.map((d) => [d.code.toLowerCase(), d.folder]));
+    const folderFor = new Map(deliverables.map((d) => [d.code.toLowerCase(), d.rel]));
     for (const g of listGenerations({ client, project: p.slug, limit: 100_000 })) {
       if (g.status !== 'done' || g.is_test) continue;
       const r = withReview(g);
@@ -104,9 +104,9 @@ export function desiredTree(client) {
       const base = folder ? `projects/${p.slug}/${folder}` : `projects/${p.slug}`;
       r.outputs.forEach((o, i) => {
         const name = `${label}_v${g.version}${r.outputs.length > 1 ? `_${i + 1}` : ''}_${g.id.slice(-6)}`;
-        // Rejected versions sit apart in versions/rejected/ (Drive: 02_Rejected); approved ones also go to final/.
-        put(`${base}/versions/${o.status === 'rejected' ? 'rejected/' : ''}${name}`, o.sha, o.mime);
-        if (o.status === 'approved') put(`${base}/final/${name}`, o.sha, o.mime);
+        // One folder per status, so a status change moves the copy: versions/generated (Needs review),
+        // versions/selected, versions/refine, versions/submitted (sent, waiting for feedback), versions/rejected; Final goes to final/.
+        put(o.status === 'approved' ? `${base}/final/${name}` : `${base}/versions/${STATUS_FOLDER[o.status] ?? 'generated'}/${name}`, o.sha, o.mime);
       });
     }
   }
@@ -114,6 +114,8 @@ export function desiredTree(client) {
 }
 
 /** Brings the readable tree in line with the records. Returns what changed. */
+const STATUS_FOLDER = { new: 'generated', selected: 'selected', refine: 'refine', submitted: 'submitted', rejected: 'rejected' };
+
 export function organiseClient(client, { dryRun = false } = {}) {
   const dir = clientDir(client);
   const manifestFile = path.join(dir, MANIFEST);
@@ -170,7 +172,7 @@ function pruneEmpty(dir) {
         const f = path.join(d, n);
         if (fs.statSync(f).isDirectory()) {
           walk(f);
-          if (!fs.readdirSync(f).length && /\/(versions|final|rejected|references|photos|cutouts|logos|unsorted|images|approved|deck)(\/|$)/.test(f)) fs.rmdirSync(f);
+          if (!fs.readdirSync(f).length && /\/(versions|final|rejected|generated|selected|refine|submitted|references|photos|cutouts|logos|unsorted|images|approved|deck)(\/|$)/.test(f)) fs.rmdirSync(f);
         }
       }
     };

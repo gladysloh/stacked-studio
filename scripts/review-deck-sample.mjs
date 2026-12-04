@@ -51,7 +51,7 @@ deliv('SB001', 'Hero bottle', {
     { name: 'On a towel', idea: 'Top-down on a striped towel with sunglasses.', verdict: 'not_for_us' },
   ],
   review_groups: [
-    { name: 'Warm sand', versions: [end(a1.id)] },
+    { name: 'Warm sand', versions: [end(a1.id)], refs: [conceptRef] },
     { name: 'Water splash', versions: [end(a2.id)] },
   ],
   review_notes: [

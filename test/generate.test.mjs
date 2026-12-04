@@ -119,3 +119,49 @@ test('word diff', async () => {
   const d = gen.wordDiff('a b c', 'a x c');
   assert.deepEqual(d.map((x) => x.op), ['=', '-', '+', '=']);
 });
+
+test('statuses: select, refine, approve (Final), reject and reset; the latest decision wins and copies move folders', async () => {
+  const { gen, rec, ws } = await load();
+  ws.createClient('Acme Skincare');
+  const made = await gen.makeImage({ prompt: 'serum', client: 'acme skincare', project: 'Spring 2027', n: 2 });
+  // Free test images are never organised; the same record as a real one is.
+  const raw = rec.requireGeneration(made.id);
+  const g = { ...raw, id: `${raw.id.slice(0, -6)}REAL01`, is_test: false };
+  rec.writeGeneration(g);
+  const { organiseClient } = await import('../core/organise.mjs');
+  const status = (i) => rec.withReview(rec.requireGeneration(g.id)).outputs[i].status;
+  const where = () => {
+    const base = path.join(t.ws, 'clients/acme-skincare/projects/spring-2027');
+    const found = [];
+    const walk = (d) => { for (const n of fs.readdirSync(d)) { const f = path.join(d, n); if (fs.statSync(f).isDirectory()) walk(f); else if (n.includes(g.id.slice(-6)) && /\.(png|jpe?g|webp)$/.test(n)) found.push(path.relative(base, f)); } };
+    walk(base);
+    return found.sort();
+  };
+  const decide = (i, action) => rec.addReview({ target: g.id, output: i, action });
+  assert.equal(status(0), 'new');
+  organiseClient('acme-skincare');
+  assert.ok(where().every((f) => f.startsWith('versions/generated/')));
+
+  decide(0, 'select');
+  decide(1, 'reject');
+  assert.equal(status(0), 'selected');
+  assert.equal(status(1), 'rejected');
+  organiseClient('acme-skincare');
+  assert.deepEqual(where().map((f) => f.split('/').slice(0, -1).join('/')), ['versions/rejected', 'versions/selected']);
+
+  decide(0, 'refine');
+  decide(1, 'reset'); // the undo for reject
+  assert.equal(status(0), 'refine');
+  assert.equal(status(1), 'new');
+  decide(0, 'comment');
+  assert.equal(status(0), 'refine'); // comments never change the status
+
+  decide(0, 'submit');
+  assert.equal(status(0), 'submitted');
+  organiseClient('acme-skincare');
+  assert.ok(where().some((f) => f.startsWith('versions/submitted/')));
+  decide(0, 'approve');
+  assert.equal(status(0), 'approved');
+  organiseClient('acme-skincare');
+  assert.deepEqual(where().map((f) => f.split('/').slice(0, -1).join('/')), ['final', 'versions/generated']);
+});

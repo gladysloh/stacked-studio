@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stage</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"><canvas id="c"></canvas><div id="frame"></div><div id="hint"></div></div>
+<aside>
+  <h1 id="name">Stage</h1>
+  <div class="row seg" id="mode">
+    <button data-v="camera" class="on">Camera</button><button data-v="free">Free</button>
+  </div>
+  <label class="lens">Lens <input id="lens" type="range" min="18" max="135" step="1"><span id="lensv"></span></label>
+  <h2>Objects</h2>
+  <ul id="objects"></ul>
+  <div class="row seg" id="tool">
+    <button data-v="translate" class="on">Move</button><button data-v="rotate">Rotate</button>
+  </div>
+  <label class="check"><input type="checkbox" id="floor" checked> Keep on table</label>
+  <div class="row"><button id="reset">Reset</button><button id="save">Save</button></div>
+  <button id="render" class="primary">Render in Blender</button>
+  <div id="status"></div>
+  <a id="shot" target="_blank"><img id="shotimg" alt=""></a>
+</aside>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

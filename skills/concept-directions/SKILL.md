@@ -11,7 +11,7 @@ metadata:
 
 1. **Ground it.** `client_context` with the brief's goal; `search` past work and approved images to avoid repeating last campaign. Note mandatories and what the client has rejected before (deck comments).
 2. **Make them truly different.** Directions should differ in *idea*, not just colour. Spread across axes: literal ↔ metaphorical, product-hero ↔ world-hero, quiet ↔ bold, studio ↔ location.
-3. **For each direction (default 3), write** a concept file. For a deliverable, put it in that deliverable's folder: `clients/<client>/projects/<project>/deliverables/<CODE-…>/concepts/<slug>.md`. For a whole project, use `clients/<client>/projects/<project>/concepts/<slug>.md`:
+3. **For each direction (default 3), write** a concept file. For a deliverable, put it in that deliverable's folder: `clients/<client>/projects/<project>/<CODE-…>/concepts/<slug>.md` (when the deck already shows the idea, use `deck-direction` instead). For a whole project, use `clients/<client>/projects/<project>/concepts/<slug>.md`:
    ```
    ---
    name: Golden Hour Ritual

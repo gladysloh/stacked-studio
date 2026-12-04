@@ -35,21 +35,62 @@ Before a pick, "Scene options" slides show the options lettered A, B, C.
 └──────────────────────────────────────────────────────────┘
 ```
 
-## Versions (no shortlist)
+One slide per asset, with every direction side by side (the columns narrow as more are added). Scene options keep three per slide.
+
+## Round options: `rounds:` in deliverable.yaml
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ A1   SECTION · DIRECTION                    KEY MESSAGE   │
-├──────────────┬───────────────────────────────────────────┤
-│ CREATIVE IDEA│ [Current]  [Option 1]  [Option 2]          │
-│ CHANGES      │  Current    Option 1    Option 2           │
-│ REQUESTED    │  In deck    Needs rev.  Needs rev.         │
-│ 24 Nov       │  note       note        note               │
-│ • change     │                                           │
-│ ✓ done       │                                           │
-│ PALETTE ■ …  │                                           │
-└──────────────┴───────────────────────────────────────────┘
+│ A1   SECTION · ROUND 4 · 1 OF 2             KEY MESSAGE   │
+│ The previous version and the reference, then the options │
+│ [previous]  │ [opt 1]      [opt 2]      [opt 3]           │
+│ Previous·id │ Option 1·id  Option 2·id  Option 3·id       │
+│ REFERENCE   │ – edit       – edit       – edit            │
+│ [ref][ref]  │ – edit       – edit                         │
+└──────────────────────────────────────────────────────────┘
 ```
-Up to a few images per slide (more spill onto "2 of 3" slides). One set of slides per `review_groups` direction.
+Three options per slide (`per_slide` on the round in project.yaml changes it); the previous version and the round's `refs` (up to three) repeat on the left of every slide. Without options yet, one slide: the previous version with the changes for the round and the references.
+
+## Brief (once per asset)
+```
+┌──────────────────────────────────────────────────────────┐
+│ A1   SECTION · BRIEF                        KEY MESSAGE   │
+├──────────────┬───────────────────┬───────────────────────┤
+│              │ CREATIVE IDEA     │ CHANGES REQUESTED     │
+│  [current    │ idea text         │ 24 Nov                │
+│   working-   │ PROMPT KEYWORDS   │ • change  (who)       │
+│   deck       │ (CURRENT VISUAL)  │ ✓ done                │
+│   visual]    │ keyword · keyword │                       │
+│              │ COLOUR PALETTE ■… │                       │
+└──────────────┴───────────────────┴───────────────────────┘
+```
+`current_prompt:` in deliverable.yaml keeps the prompt that made the working-deck visual (given by the person); `current_keywords:` (its key words, picked out by you) show under the creative idea in bold teal. With only a prompt, a shortened prompt shows instead. With no working-deck visual, a grey "Not in the working deck yet" box takes its place.
+
+## Versions grid (no shortlist)
+```
+┌──────────────────────────────────────────────────────────┐
+│ A1   SECTION · DIRECTION · 1 OF 2           KEY MESSAGE   │
+├──────────────────────────────────────────────────────────┤
+│ [img]        [img]        [img]        [img]              │
+│ ID: Option 1 ID: Option 2 ID: Option 3 ID: Option 4       │
+│ [Needs rev.] [Needs rev.] …   date · model                │
+│ note         note         note         note               │
+└──────────────────────────────────────────────────────────┘
+```
+Four per slide, one row, all the same height; more spill onto "2 of 3" slides. ID is the last six characters of the version's id (as in the file name). One set of grid slides per `review_groups` direction. The concept board (if any) sits between the brief and the grids.
+
+### Direction with references: `review_groups[].refs`
+```
+┌──────────────────────────────────────────────────────────┐
+│ A1   SECTION · DIRECTION · 1 OF 2           KEY MESSAGE   │
+├──────────────────────────────────────────────────────────┤
+│ REFERENCE  │ VERSIONS                                     │
+│ [ref]      │ [img]          [img]          [img]          │
+│            │ ID: Option 1   ID: Option 2   ID: Option 3   │
+│ [ref]      │ [Needs rev.]   …  date · model               │
+│            │ note           note           note           │
+└──────────────────────────────────────────────────────────┘
+```
+`review_groups: [{ name, versions, refs: [<sha> | "references/x.png"] }]` (up to three refs, stacked). The references sit on the left of every slide of that direction; three versions per slide on the right. Directions without `refs` keep the plain four-across grid.
 
 ## Selected (shortlist): `selected:` in deliverable.yaml
 ```

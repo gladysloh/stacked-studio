@@ -1,6 +1,7 @@
 import { StudioError } from '../errors.mjs';
 import { getKey } from '../keys.mjs';
 import { settings } from '../config.mjs';
+import * as byteplus from './byteplus.mjs';
 import * as fal from './fal.mjs';
 import * as gemini from './gemini.mjs';
 import * as mock from './mock.mjs';
@@ -9,7 +10,7 @@ import * as mock from './mock.mjs';
 // { id, label, keyService, kinds, MODELS, DEFAULT_MODEL, estimate, image?, upscale?, video?, embed? }
 // and add it to this list. Nothing else in the studio needs to change.
 
-export const PROVIDERS = { gemini, fal, test: mock };
+export const PROVIDERS = { gemini, fal, byteplus, test: mock };
 
 export function listProviders() {
   return Object.values(PROVIDERS).map((p) => ({

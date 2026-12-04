@@ -77,6 +77,8 @@ const HELP = `stacked-studio
   studio run <operation> ['{"json": "args"}']  call any operation directly (same as the MCP tools)
   studio mcp                                start the MCP server (used by Claude Code / Codex)
   studio ui [--port 4321] [--no-open]       open the Workbench
+  studio stage <scene.blend> [--port 4322]  open a Blender scene in the browser: angle, move products, render
+  studio scene [CODE|folder…] [--port 4323]  3D Studio: products, camera, lights, pedestal; render to the asset's 3d/renders
 `;
 
 async function main() {
@@ -366,6 +368,16 @@ async function main() {
       const { migrateStudioData } = await import('../core/migrate-studio-data.mjs');
       const r = await migrateStudioData(from, { dryRun: Boolean(opts['dry-run']) });
       return out(r);
+    }
+
+    case 'stage': {
+      const { startStage } = await import('../apps/stage/server.mjs');
+      return startStage({ blend: pos[0], port: num(opts.port) ?? 4322, open: !opts['no-open'] });
+    }
+
+    case 'scene': {
+      const { startScene } = await import('../apps/scene/server.mjs');
+      return startScene({ folders: pos, port: num(opts.port) ?? 4323, open: !opts['no-open'] });
     }
 
     case 'ui': {

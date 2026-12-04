@@ -14,6 +14,7 @@ export const DEFAULTS = {
   daily_cap_usd: 5,
   aspect: '4:5',
   size: '1K',
+  blender_path: null, // null = look in the usual places (see core/blender.mjs)
 };
 
 export function teamConfig() {

@@ -71,6 +71,11 @@ function fakeGoogle() {
         f.parents = [url.searchParams.get('addParents')];
         return { json: f };
       }
+      if (req.method === 'PATCH') {
+        const meta = Buffer.isBuffer(body) ? JSON.parse(body.toString() || '{}') : body ?? {};
+        if (meta.name) f.name = meta.name;
+        return { json: f };
+      }
       if (fm[2] === '/comments') {
         return { json: { comments: [
           { id: 'cm1', author: { displayName: 'Client' }, content: 'ABC005: make the jar bigger', resolved: false, createdTime: '2026-11-01T00:00:00Z', replies: [{ id: 'r1', author: { displayName: 'Studio' }, content: 'Will do' }] },
@@ -172,7 +177,7 @@ test('drive: link a client folder, index it for search, fetch a file once', asyn
   assert.equal(img.inputs[0].role, 'product');
 });
 
-test('drive: init makes the client folder in the Shared Drive; save uploads once, into the project numbered folders (approved → 03_Final)', async () => {
+test('drive: init makes the client folder in the Shared Drive; save uploads once, into the project numbered folders (approved → 05_Final)', async () => {
   await signedIn();
   const { importTeam } = await import('../core/share.mjs');
   const dir = path.join(t.dir, 'pack');
@@ -194,10 +199,10 @@ test('drive: init makes the client folder in the Shared Drive; save uploads once
   assert.match(s1.name, /^D01_v1_/);
   const byName = (n, parent) => Object.values(g.state.files).find((f) => f.name === n && (!parent || f.parents?.[0] === parent));
   const projFolder = byName('Spring');
-  const finalFolder = byName('03_Final', projFolder.id);
+  const finalFolder = byName('05_Final', projFolder.id);
   assert.deepEqual(projFolder.parents, ['clientroot0001']);
-  for (const n of ['01_Generated', '02_Rejected', '04_Review Decks']) assert.ok(byName(n, projFolder.id), n);
-  // Approved → 03_Final/<asset code>/
+  for (const n of ['01_Generated', '02_Rejected', '03_Selected', '04_Submitted', '06_Review Decks']) assert.ok(byName(n, projFolder.id), n);
+  // Approved → 05_Final/<asset code>/
   assert.deepEqual(g.state.files[s1.drive_id].parents, [byName('D01', finalFolder.id).id]);
   assert.equal((await import('../core/fsutil.mjs')).readYaml(path.join(t.ws, 'clients', slug, 'projects', 'spring', 'project.yaml')).links.drive.final, finalFolder.id);
   assert.match(g.state.files[s1.drive_id].description, new RegExp(img.id));
@@ -206,6 +211,22 @@ test('drive: init makes the client folder in the Shared Drive; save uploads once
   assert.equal(g.state.uploads.length, 1);
   const h = await runOp('history', { id: img.id });
   assert.equal(h.versions[0].outputs[0].drive_id, s1.drive_id);
+
+  // A project made with the older folder names keeps its folders: they're renamed in place, with the same ids.
+  const fsu = await import('../core/fsutil.mjs');
+  const pf = path.join(t.ws, 'clients', slug, 'projects', 'spring', 'project.yaml');
+  const decksFolder = byName('06_Review Decks', projFolder.id);
+  finalFolder.name = '03_Final';
+  decksFolder.name = '04_Review Decks';
+  const old = fsu.readYaml(pf);
+  const { selected: _s, submitted: _u, ...drive } = old.links.drive;
+  fsu.writeYamlAtomic(pf, { ...old, links: { ...old.links, drive } });
+  const fixed = await sd.ensureProjectFolders(slug, 'spring');
+  assert.equal(fixed.folders.final, finalFolder.id);
+  assert.equal(fixed.folders.decks, decksFolder.id);
+  assert.equal(finalFolder.name, '05_Final');
+  assert.equal(decksFolder.name, '06_Review Decks');
+  assert.equal(Object.values(g.state.files).filter((f) => f.name === '05_Final').length, 1); // no second, empty one
 
   // Rejecting it later moves the same file to 02_Rejected/D01 (no new upload).
   const r = await runOp('review', { id: img.id, action: 'reject' });

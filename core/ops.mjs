@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { compare, INPUT_ROLES, makeImage } from './generate.mjs';
 import { clientContext, search } from './index.mjs';
 import { listProviders } from './providers/index.mjs';
-import { addReview, history, listGenerations, REVIEW_ACTIONS, requireGeneration, withReview } from './records.mjs';
+import { addReview, history, listGenerations, DECISIONS, REVIEW_ACTIONS, requireGeneration, withReview } from './records.mjs';
 import { catalog, readSkill } from './skills.mjs';
 import { spendSummary } from './spend.mjs';
 import { ensureProject, listClients, listProjects, resolveClient } from './workspace.mjs';
@@ -107,8 +107,20 @@ export const OPS = {
     description:
       "A client's card, links and all APPROVED brand rules, plus (with a query) the most relevant briefs, deliverables, products, references, deck comments and past images, each labelled approved / source / draft / unverified. " +
       'Call this before making anything for a client, and pass what you relied on as context_used when generating.',
-    input: { client: z.string(), query: z.string().optional().describe('What you are about to make, e.g. "D01 honey jar product shot, warm light"'), project: z.string().optional(), k: z.number().int().min(1).max(40).optional() },
-    run: async ({ client, query, project, k }) => clientContext(resolveClient(client), { query, project, k }),
+    input: { client: z.string(), query: z.string().optional().describe('What you are about to make, e.g. "D01 honey jar product shot, warm light"'), project: z.string().optional(), deliverable: z.string().optional().describe("An asset code: adds its creative direction (direction.yaml + its group's) as text"), k: z.number().int().min(1).max(40).optional() },
+    run: async ({ client, query, project, deliverable, k }) => {
+      const c = resolveClient(client);
+      const out = await clientContext(c, { query, project, k });
+      if (deliverable && project) {
+        const { directionPromptContext } = await import('./directions.mjs');
+        try {
+          out.direction = directionPromptContext(c, ensureProject(c, project, { create: false }), deliverable);
+        } catch {
+          out.direction = null;
+        }
+      }
+      return out;
+    },
   },
 
   search: {
@@ -141,6 +153,82 @@ export const OPS = {
       ...imageOpts,
     },
     run: async (a) => summarize(await makeImage({ ...a, mode: 'new' })),
+  },
+
+  batch_save: {
+    title: 'Plan several images at once',
+    description:
+      'Creates or updates a batch: several deliverables (and variations) to make in one go, one item per prompt. Nothing is generated. ' +
+      'Items are matched by key (default: the code), so sending one item changes only that one; remove drops items. ' +
+      'Show every prompt to the person (one Prompt Review page) and pass approve: true only once they approve; any later change puts it back to draft. ' +
+      'Returns the batch with its cost estimate.',
+    input: {
+      client: z.string(),
+      project: z.string(),
+      id: z.string().optional().describe('Batch id to update; leave out to start a new one'),
+      title: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            code: z.string().describe('Deliverable code, e.g. EPS005'),
+            key: z.string().optional().describe('Only when one code has two different prompts, e.g. EPS005-b'),
+            feedback: z.string().optional().describe('The deck comment or remark this item answers'),
+            based_on: z.string().optional().describe('The version whose prompt was changed, when regenerating'),
+            edit_of: z.string().optional().describe('Only when the person asked for an edit: the version to edit (prompt = the edit instruction)'),
+            edit_output: z.number().int().min(0).optional(),
+            prompt_before: z.string().optional().describe("That version's exact prompt, for the before → after view"),
+            prompt: z.string().optional(),
+            instruction: z.string().optional().describe("The person's words"),
+            what_changed: z.string().optional(),
+            inputs: z.array(Input).max(14).optional().describe('Front product packshots first'),
+            n: z.number().int().min(1).max(4).optional().describe('Variations: 1 for a clear fix, 2–3 for an open direction'),
+            aspect: z.string().optional(),
+            allow_text: z.boolean().optional(),
+            context_used: imageOpts.context_used,
+          })
+        )
+        .optional(),
+      remove: z.array(z.string()).optional().describe('Item keys or codes to drop'),
+      provider: imageOpts.provider,
+      model: z.string().optional(),
+      size: imageOpts.size,
+      approve: z.boolean().optional().describe('The person approved every prompt in the batch'),
+    },
+    run: async (a) => {
+      const { saveBatch } = await import('./batches.mjs');
+      return saveBatch(a);
+    },
+  },
+
+  batch_get: {
+    title: 'See batches',
+    description: "A project's batches (without id), or one batch with every item's prompt, status and files.",
+    input: { client: z.string(), project: z.string(), id: z.string().optional() },
+    run: async ({ client, project, id }) => {
+      const { listBatches, readBatch, estimateBatch } = await import('./batches.mjs');
+      if (!id) return { batches: listBatches(client, project) };
+      const b = readBatch(client, project, id);
+      return { ...b, estimate: estimateBatch(b) };
+    },
+  },
+
+  image_batch: {
+    title: 'Make a batch of images',
+    description:
+      'Makes every item of an APPROVED batch in parallel (concurrency at a time; one failure does not stop the rest), each recorded like image_generate. ' +
+      'Running it again only makes items not done yet and never pays twice. Afterwards the local folders are refreshed, and Drive upload plus deck redraw start in the background. ' +
+      'Costs money with a real provider: say the estimate first. Returns each item\'s files: open them.',
+    input: {
+      client: z.string(),
+      project: z.string(),
+      id: z.string().describe('Batch id from batch_save'),
+      concurrency: z.number().int().min(1).max(6).optional().describe('Images made at the same time (default 3)'),
+      sync: z.boolean().optional().describe('false to skip the background Drive upload and deck redraw'),
+    },
+    run: async (a) => {
+      const { runBatch } = await import('./batches.mjs');
+      return runBatch(a);
+    },
   },
 
   image_edit: {
@@ -179,6 +267,26 @@ export const OPS = {
     run: async (a) => compare(a),
   },
 
+  prompt_from_image: {
+    title: 'Read an image into a prompt',
+    description:
+      'Nano Banana + Gemini: a Gemini text model (default Gemini 3.1 Pro) looks at 1–4 images and writes a prompt or description for the image model. ' +
+      'Makes no image. By default it writes a recreate-this-photo prompt with no label text or product names. Adapt the result ' +
+      '(locked product wording, products-only inputs) and show it to the person before generating. Costs a fraction of a cent; kept in _records/prompt_reads.jsonl.',
+    input: {
+      images: z.array(Input).min(1).max(4).describe('The images to read; the note becomes its [Image n] label'),
+      instruction: z.string().optional().describe('What to ask Gemini. Default: a recreate-this-photo prompt under 200 words, no label text, no brand names'),
+      ...Where,
+      deliverable: z.string().optional(),
+      provider: z.string().optional().describe('gemini or test. Leave out for the default.'),
+      model: z.string().optional(),
+    },
+    run: async (a) => {
+      const { readPrompt } = await import('./prompt-read.mjs');
+      return readPrompt(a);
+    },
+  },
+
   history: {
     title: 'History',
     description: 'With an id: every version of that image, oldest first, with status and what changed. Without: recent images, filtered by client/project.',
@@ -191,14 +299,14 @@ export const OPS = {
 
   review: {
     title: 'Review',
-    description: 'Approves, rejects, rates (1–5), likes or comments on an image. Approval is a person\'s decision: only approve or reject when they say so.',
+    description: "Sets an image's status, or rates (1–5), likes or comments on it. Statuses: select = Selected (the user: show it to the team), refine = Refine (the team liked it but wants changes; the next round starts from it), submit = Submitted (sent to the client, waiting for feedback), approve = Final (the client signed it off), reject = Rejected, reset = back to Needs review (undoes any of them). These are people's decisions: only set them when the person says so.",
     input: { id: z.string(), output: z.number().int().min(0).optional(), action: z.enum(REVIEW_ACTIONS.filter((a) => !['pick', 'compare', 'save', 'check'].includes(a))), value: z.number().optional(), note: z.string().optional() },
     run: async ({ id, output = 0, action, value, note }) => {
       requireGeneration(id);
       addReview({ target: id, output, action, value: value ?? null, note: note ?? null });
       let drive = null;
-      if (action === 'approve' || action === 'reject') {
-        // A version already saved to Drive moves to 03_Final or 02_Rejected. Never blocks the review.
+      if (action in DECISIONS) {
+        // A version already saved to Drive moves to its status folder (03_Final, 02_Rejected, or back to working). Never blocks the review.
         try {
           const { placeSaved } = await import('./google/studio-drive.mjs');
           drive = await placeSaved(id, output);
@@ -235,7 +343,7 @@ export const OPS = {
 
   drive_project_folders: {
     title: 'Make project folders on Drive',
-    description: "Creates (or finds) a project's numbered folders in the client's Drive folder: <project name>/01_Generated (needs review), 02_Rejected, 03_Final (approved), 04_Review Decks, each with one subfolder per asset code. Safe to run again.",
+    description: "Creates (or finds) a project's numbered folders in the client's Drive folder: <project name>/01_Generated (needs review), 02_Rejected, 03_Selected (Selected and Refine), 04_Submitted (sent, waiting for feedback), 05_Final (signed off), 06_Review Decks, each with one subfolder per asset code. A project's existing folders keep their ids and are renamed to match. Safe to run again.",
     input: { client: z.string(), project: z.string() },
     run: async ({ client, project }) => {
       const { ensureProjectFolders } = await import('./google/studio-drive.mjs');
@@ -255,20 +363,22 @@ export const OPS = {
   },
 
   review_deck: {
-    title: 'Update the review deck',
-    description: "Builds the project's review deck (cover, overview, then one slide per asset: the current working-deck visual and every version in order, each with what changed, date, model and status, next to the creative idea and open comments) and keeps it up to date in a Google Slides file in the project's 04_Review Decks folder, keeping its link. Pass `deck` (a Slides link) the first time; later runs reuse it. Updates in place: only sections (cover, overview, each asset) whose content changed are redrawn, on the same slides, so comments and anything added by hand stay. `rebuild: true` replaces the whole file instead (loses comments).",
+    title: 'Update a review deck',
+    description: "Keeps one of the project's two decks up to date in a Google Slides file, in place (comments and anything added by hand stay; only sections whose content changed are redrawn). target 'draft' (default): the working deck, with every version and round of each asset (cover, overview, one section per asset: the working-deck visual, the versions with what changed, date, model and status, the round slides); rejected versions are left out. target 'team': the review deck for the team, with only what they should look at now: the rounds newest first (previous version, then the Selected / Refine / Final options), then versions the team chose that no round shows, then Final. Pass `deck` (a Slides link) the first time for each target; later runs reuse it. `redraw: [codes]` updates only those assets and leaves every other asset's slides as they are. `rebuild: true` replaces the whole file instead (loses comments).",
     input: {
       client: z.string(),
       project: z.string(),
+      target: z.enum(['draft', 'team']).optional().describe("Which deck: 'draft' (default) or 'team'"),
       deck: z.string().optional().describe('Google Slides link, the first time'),
-      only: z.array(z.string()).optional().describe('Only these asset codes'),
+      redraw: z.array(z.string()).optional().describe('Update only these asset codes; other assets stay as they are'),
+      only: z.array(z.string()).optional().describe('The deck holds only these asset codes (kept for later runs)'),
       cover: z.string().optional().describe('Image sha for a full-bleed cover (kept for later runs)'),
       rebuild: z.boolean().optional().describe('Replace the whole file instead of updating in place (comments on slides are lost)'),
     },
-    run: async ({ client, project, deck, only, cover, rebuild }) => {
+    run: async ({ client, project, target, deck, redraw, only, cover, rebuild }) => {
       const c = resolveClient(client);
       const { publishReviewDeck } = await import('./review-deck.mjs');
-      return publishReviewDeck(c, ensureProject(c, project, { create: false }), { deck, only, cover, rebuild });
+      return publishReviewDeck(c, ensureProject(c, project, { create: false }), { deck, only, cover, rebuild, target, redraw });
     },
   },
 
@@ -303,6 +413,67 @@ export const OPS = {
     },
   },
 
+  direction_get: {
+    title: 'Creative direction',
+    description: "An asset's creative direction (direction.yaml) merged with its group's shared direction: concept, references with what to follow, palette/light/composition/mood…, locked / required / open, specs, feedback, status. With `as_text`, the plain-text version to write a prompt from. With only `project`, every group and asset with its status.",
+    input: { client: z.string(), project: z.string(), deliverable: z.string().optional(), group: z.string().optional().describe('A group (deck section) name, to read its shared direction'), as_text: z.boolean().optional() },
+    run: async ({ client, project, deliverable, group, as_text }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project, { create: false });
+      const d = await import('./directions.mjs');
+      if (deliverable) return as_text ? { client: c, project: p, deliverable, text: d.directionPromptContext(c, p, deliverable) } : { client: c, project: p, ...d.effectiveDirection(c, p, deliverable) };
+      if (group) return { client: c, project: p, group: d.readGroupDirection(c, p, group) };
+      return { client: c, project: p, groups: d.directionOverview(c, p) };
+    },
+  },
+
+  direction_save: {
+    title: 'Save creative direction',
+    description:
+      "Writes an asset's direction (deliverable) or a group's shared direction (group). Follow the deck: describe what its reference images show and keep the group's colours; don't invent new concepts. Asset fields: concept, references [{sha, slide, role, describes, follow[], ignore[]}], direction {palette, lighting, composition, camera, materials, mood, styling, environment} (per key; null = inherit the group's), products [ids], locked[], required[], open[], deliverable {aspect, size, usage}, feedback [{source, id, author, text, folded}], group. Group fields: summary, direction, recurring[], consistency[], look, codes[], references. A change to an approved direction puts it back to in review.",
+    input: {
+      client: z.string(),
+      project: z.string(),
+      deliverable: z.string().optional(),
+      group: z.string().optional(),
+      patch: z.record(z.string(), z.any()).describe('Only the fields to change'),
+      note: z.string().optional().describe('What changed, in a few words (shown on the deck)'),
+    },
+    run: async ({ client, project, deliverable, group, patch, note }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project, { create: false });
+      const d = await import('./directions.mjs');
+      if (deliverable) return { client: c, project: p, deliverable, ...d.saveDirection(c, p, deliverable, patch, { note }) };
+      if (group) return { client: c, project: p, ...d.saveGroupDirection(c, p, group, patch, { note }) };
+      throw new Error('Pass a deliverable or a group.');
+    },
+  },
+
+  direction_seed: {
+    title: 'Draft directions from the deck',
+    description: "First draft of each asset's direction from what the deck import filed (creative idea, description, images, palette, lighting, comments, change notes). No model call; fields a person edited are kept. Then describe the references and write the concept with the deck-direction skill.",
+    input: { client: z.string(), project: z.string(), deliverables: z.array(z.string()).optional().describe('Codes; leave out for every deliverable') },
+    run: async ({ client, project, deliverables }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project, { create: false });
+      const { seedProject } = await import('./directions.mjs');
+      return { client: c, project: p, seeded: seedProject(c, p, deliverables ?? null) };
+    },
+  },
+
+  direction_approve: {
+    title: 'Approve a direction',
+    description: "Sets an asset's or group's direction status: approved (default; only when the person says so), in_review or draft. Approved directions are what prompts are written from.",
+    input: { client: z.string(), project: z.string(), deliverable: z.string().optional(), group: z.string().optional(), status: z.enum(['approved', 'in_review', 'draft']).optional() },
+    run: async ({ client, project, deliverable, group, status }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project, { create: false });
+      if (!deliverable && !group) throw new Error('Pass a deliverable or a group.');
+      const { setDirectionStatus } = await import('./directions.mjs');
+      return { client: c, project: p, result: setDirectionStatus(c, p, { code: deliverable, group, status }) };
+    },
+  },
+
   drive_save: {
     title: 'Save to Drive',
     description: "Uploads an image to Google Drive — by default the client's folder under Studio/<project>/ — and records the Drive link in its history. Saving the same image twice returns the first upload. Usually for approved images.",
@@ -315,15 +486,37 @@ export const OPS = {
 
   deck_import: {
     title: 'Import a Google Slides deck',
-    description: "Imports or re-syncs a Google Slides deck into the client's decks/ folder: slide text, speaker notes and every comment thread with its resolved state (plus slide thumbnails if asked). Safe to repeat; reports new and newly resolved comments.",
-    input: { client: z.string(), deck: z.string().optional().describe('Slides link or id. Leave out to re-sync every deck linked to the client.'), thumbnails: z.boolean().optional() },
-    run: async ({ client, deck, thumbnails }) => {
+    description: "Imports or re-syncs a Google Slides deck into the client's decks/ folder: slide text, speaker notes and every comment thread with its resolved state (plus slide thumbnails if asked). With `images`, also files the deck's images per asset and drafts each asset's creative direction. Safe to repeat; reports new and newly resolved comments.",
+    input: {
+      client: z.string(),
+      deck: z.string().optional().describe('Slides link or id. Leave out to re-sync every deck linked to the client.'),
+      thumbnails: z.boolean().optional(),
+      images: z.boolean().optional().describe("Also export the deck as PowerPoint and file its images, labelled parts and sections (like deck_import_file), then draft each asset's direction"),
+      project: z.string().optional().describe('With images: the project the assets belong to'),
+    },
+    run: async ({ client, deck, thumbnails, images, project }) => {
       const { importDeck, linkedDecks } = await import('./google/slides.mjs');
       const slug = resolveClient(client);
       const list = deck ? [deck] : linkedDecks(slug);
       if (!list.length) throw new Error(`${slug} has no linked decks yet. Pass a Slides link.`);
       const results = [];
-      for (const d of list) results.push(await importDeck(slug, d, { thumbnails }));
+      for (const d of list) {
+        const r = await importDeck(slug, d, { thumbnails });
+        if (images) {
+          const { exportPptx } = await import('./google/drive.mjs');
+          const { importPptx } = await import('./pptx.mjs');
+          const { paths } = await import('./paths.mjs');
+          const path = await import('node:path');
+          const file = await exportPptx(d, path.join(paths().cache, 'decks', `${r.deck}.pptx`));
+          const filed = importPptx(slug, file, { project, force: true });
+          const { seedProject } = await import('./directions.mjs');
+          r.images = { project: filed.project, deliverables: filed.deliverables, images_stored: filed.images_stored, section_images: filed.section_images };
+          if (filed.codes?.length) r.directions = seedProject(slug, filed.project, filed.codes).map((x) => ({ code: x.code, status: x.status, changed: x.changed }));
+          const { organiseClient } = await import('./organise.mjs');
+          organiseClient(slug);
+        }
+        results.push(r);
+      }
       const r = deck ? results[0] : { decks: results };
       const { refresh } = await import('./index.mjs');
       refresh();
@@ -340,6 +533,11 @@ export const OPS = {
       const slug = resolveClient(client);
       const { importPptx } = await import('./pptx.mjs');
       const r = importPptx(slug, file, { project, force });
+      // A first draft of each asset's creative direction from what was filed (people's edits are kept).
+      if (r.codes?.length) {
+        const { seedProject } = await import('./directions.mjs');
+        r.directions = seedProject(slug, r.project, r.codes).map((x) => ({ code: x.code, status: x.status, changed: x.changed }));
+      }
       const { organiseClient } = await import('./organise.mjs');
       r.readable_files = organiseClient(slug).files;
       const { refresh } = await import('./index.mjs');
@@ -411,7 +609,7 @@ export const OPS = {
   qa_record: {
     title: 'Save a creative check',
     description:
-      'Saves a creative-qa review of an image (scores 1–5 per area, labels read letter by letter, up to 3 paste-ready fixes). The verdict and overall score are computed from the scores by the fixed rule. Shows on the image in the Workbench. Never approves or rejects.',
+      'Saves a creative-qa review of an image (scores 1–5 per area, including direction_alignment and group_consistency for deck assets with a direction; labels read letter by letter; locked items pass/fail; up to 3 paste-ready fixes). The verdict and overall score are computed from the scores by the fixed rule. Shows on the image in the Workbench. Never approves or rejects.',
     input: {
       id: z.string(),
       output: z.number().int().min(0).optional(),
@@ -420,6 +618,7 @@ export const OPS = {
       suggestions: z.array(z.string()).max(3).optional(),
       summary: z.string().optional(),
       aesthetic: z.enum(['poor', 'competent', 'strong', 'exceptional']).optional(),
+      locked: z.array(z.object({ item: z.string(), ok: z.boolean().nullable(), note: z.string().optional() })).optional().describe("Each locked / required item of the asset's direction, pass or fail. Any fail means changes are needed."),
     },
     run: async (a) => {
       const { recordCheck } = await import('./qa.mjs');

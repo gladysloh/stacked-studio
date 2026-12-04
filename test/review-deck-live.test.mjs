@@ -132,3 +132,12 @@ test('deck renames come from renumber.yaml, collapse chains, and are applied onc
   assert.deepEqual(Object.keys(deckRenames(slug, p, live, '2026-01-15T00:00:00Z').renames), ['asset:A2', 'asset:A9']);
   t.cleanup();
 });
+
+test('plan: a pinned section keeps its slides even when its content and slide count changed', () => {
+  const old = sec('asset:A2', [text('old')]);
+  const state = { version: LIVE_VERSION, sections: { 'asset:A2': { hash: sectionHash(old), slides: ['s9'] } } };
+  const now = { ...sec('asset:A2', [text('new')], [text('page 2')]), pin: sectionHash(old) };
+  const p = planDeck([now], state, ['s9']);
+  assert.deepEqual(p.unchanged, ['asset:A2']);
+  assert.deepEqual(p.steps[0].keep, ['s9']);
+});

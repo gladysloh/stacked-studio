@@ -19,8 +19,11 @@ Creative work is not a line. Don't push anyone through research, a brief or conc
 | Several versions to choose between | `compare-and-select` |
 | The review deck: update it, a shortlist, comments under images, before/after, a new slide layout | `review-deck` |
 | A product that must look exactly right | `product-shot` |
+| An angle, tilt, scale or layout that must be exact (and words keep failing) | pipeline `scale`: `product-3d` → `scene-3d` → `layout-to-image` |
+| A layout image to follow exactly (3D render, composite, mockup) | `layout-to-image` |
 | A reference image to borrow angle/light/framing from | `reference-decoding` → `image-generate` |
 | A brief (PDF, deck, doc, pasted text) | `brief-intake` |
+| A deck that already shows the idea for each asset ("Creative Idea" image, refs, palette) | `deck-direction`: follow the deck, no new concepts or research |
 | A brief and no idea yet | `concept-directions` (or pipeline `brief-to-concepts`) |
 | "Find references", trends, competitors, Pinterest | `creative-research` |
 | An approved image in more formats | `format-adaptation` with `adapt_plan` (or pipeline `kv-to-adapts`) |
@@ -32,6 +35,7 @@ Creative work is not a line. Don't push anyone through research, a brief or conc
 | "Is this good?", "check it against the brief" | `creative-qa` |
 | Brand guidelines or a deck to learn from | `brand-profile-extraction` |
 | A Google Slides deck to bring in or re-sync | `deck_import`, then `brand-profile-extraction` or `brief-intake` |
+| Several deliverables at once from the working deck ("do EPS002, EPS004, EPS005") | pipeline `deck-batch` |
 | A shot list or batch in a Google Sheet | pipeline `sheet-batch` |
 | "Save it to Drive" | `drive_save` (after the person approves) |
 
@@ -48,7 +52,7 @@ Each client's working deck (`client.yaml` → `links.decks`, marked `working`) i
 ## Making a deliverable's image: always fresh
 For deck deliverables, every new image is made **fresh** with `image_generate`, never by editing the old visual:
 1. **Products first.** Every product the deliverable names must be in `product_list` with a front packshot. If one is missing, find it or tell the person; don't generate without it.
-2. **Read everything.** The deliverable's brief (creative idea, description, lighting, palette, key message, claims) and every open deck comment and client remark for that code. Comments override the brief where they disagree.
+2. **Read everything.** If the asset has a direction (`direction_get`, `as_text: true`), that is the source: write from its concept, locked items and references, and stay inside it (`deck-direction`). Otherwise, the deliverable's brief (creative idea, description, lighting, palette, key message, claims) and every open deck comment and client remark for that code. Comments override the brief where they disagree.
 3. **Understand each image.** Look at the slide's reference images (client references, lighting references) and the old visual. For each one, note what it shows: scene and setting (including which side each set element is on), surfaces and props, product placement per product (position, what it leans on, tilt and rotation, how far it is set in, scale: see `product-shot`), camera angle and lens, lighting direction and quality, colour and mood (see `reference-decoding`).
 4. **Write the prompt** to recreate the creative direction (and the old visual's composition where the comments say to keep it), with every change the comments ask for written in. Cover scene, lighting, product placement, camera, colour and mood, and keep every product's front (logo and label) facing the camera.
 5. **Inputs: the product packshots only.** Every image is generated new from words plus the front packshots (role `product`). The old visual and the slide references are for *you* to study, not inputs: everything you learnt from them (scene, setting, surfaces, camera, lighting, each product's position, lean, turn and how it sits, colours, mood) goes into the prompt as words. Passing the old visual, even as a layout guide, makes the model rework it and drag back what the comments asked to change. Add another image input only when the person asks for one.
@@ -65,7 +69,7 @@ For deck deliverables, every new image is made **fresh** with `image_generate`, 
 Write a new prompt from scratch only for a new direction, or when the person asks for one. Use `image_edit` only when the person explicitly says to edit that image.
 
 ## Review deck
-The project's review deck (Google Slides, updated in place so comments stay attached) has its own skill: `review-deck`. Read it before running `review_deck`, writing changes requested or comment points, shortlisting, or changing a slide layout. In short: run `drive_push_versions` then `review_deck` after making or reviewing versions; never `rebuild: true` unless asked; respect `paused`; never post or resolve comments without asking.
+The project's review deck (Google Slides, updated in place so comments stay attached) has its own skill: `review-deck`. Read it before running `review_deck`, writing changes requested or comment points, shortlisting, or changing a slide layout. In short: there are two decks: the draft (`review_deck`, the working deck with every version and round) and the team review (`review_deck` with `target: team`, only what the team should see now). After making or reviewing an asset's versions, run `organise_folders` right away (local folders first, including moving Rejected files to `versions/rejected/`), then run `drive_push_versions` then `review_deck` with `redraw: [<code>]` **in the background** (e.g. `studio run drive_push_versions '{...}'` as a background shell job) and reply without waiting; say when it finishes. Redraw only that code so other assets' slides are left alone; never `rebuild: true` unless asked; respect `paused`; never post or resolve comments without asking.
 
 ## What the person tells you about people and light
 Casting and lighting preferences learnt while working (e.g. the model's look, how soft or strong the shadows should be) go into `brand/notes/` as a draft, and you read them before generating people. Only the person promotes a note to `brand/brand.md`.
@@ -79,16 +83,19 @@ Casting and lighting preferences learnt while working (e.g. the model's look, ho
 - Make images only with `image_generate`, change them only with `image_edit` / `image_upscale`. Anything else has no history.
 - `instruction` = the person's words, verbatim. `prompt` = your final prompt. `what_changed` = one line for edits.
 - Open the returned files and look before you describe them.
-- Approve / reject only when the person decides (`review`). You may like, rate or comment.
+- Statuses only when the person decides (`review`): `select` (Selected: the user shows it to the team), `refine` (Refine: the team liked it but wants changes; the next round starts from it), `submit` (Submitted: sent to the client, waiting for feedback), `approve` (Final: the client signed it off; client feedback instead sends it to `refine`), `reject`, `reset` (back to Needs review; the undo). Never bulk-reject to tidy a deck: leaving a version out of the team deck is enough. You may like, rate or comment.
 
 ## Cost
 Real providers cost money (roughly $0.04–0.15 per image, more at 4K). Explore at 1K with 1–2 variations. Say the cost before more than 2 images at once or anything at 2K/4K. A daily cap stops runaway spend; never raise it unless asked. With no key, the studio makes free test images — fine for trying flows.
 
 ## Words
-Say Image, Version (v1, v2), History, Refine, New direction, Approved, Rejected, Needs review. Avoid generation, lineage, hash, record.
+Say Image, Version (v1, v2), History, Needs review, Selected, Refine, Submitted, Final, Rejected, Reset, Regenerate, Edit, New direction. Avoid generation, lineage, hash, record.
 
 ## When something fails
 Call `studio_status` and report the one fix it gives. Keys are typed by the person in their own terminal (`studio keys set gemini`); never ask for a key in chat.
+
+## Sorting a project's assets into groups
+A project with many assets can sort its asset folders into numbered group folders, one level deep: `01 Working/` (assets the person is tagged on and still making), `02 Approved/` (marked APPROVED in the working deck), `03 Other/` (not theirs). A group folder starts with two digits and a space, `_` or `-`, and has no `deliverable.yaml`. The studio finds assets by code wherever they sit, so generating, `organise_folders`, the decks and Drive work the same. New assets from a deck sync land at the top of the project: move them into a group when asked, and move an asset between groups only when the person says so (or its working-deck status changes and they asked you to keep groups in step).
 
 ## When the working deck renumbers its assets
 The code in the slide's own code box is the asset's code (a code in the header table can be a hidden leftover). After a re-sync, match local asset folders to the deck by content (product, key messaging, creative idea), not by number. Then:

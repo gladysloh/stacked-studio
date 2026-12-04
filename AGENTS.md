@@ -8,7 +8,7 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 2. **Start where the person is.** A prompt → make the image. An image plus a change → edit it. Don't make anyone go through research, a brief or concepts unless they ask for them.
 3. **Client work:** call `client_context` first. The client's **working deck** (Google Slides, linked in `client.yaml`) is the source of truth for deliverables, messaging and comments: re-sync it before deliverable work, and when a local file disagrees with it, the deck wins. New images are always generated new (never by editing, unless the person explicitly asks for an edit) from a full written description plus the front product packshots as the only image inputs; the old visual and slide references are studied and described in words, not passed in: see "Making a deliverable's image" in `skills/studio/SKILL.md`. To regenerate with a change, take the version's exact prompt from its record, replace only the part that needs to change (in place, so it reads as a fresh prompt, with no appended corrections or negatives), and generate again with the same inputs and model. Follow the **approved** rules, use **source** items as the client's facts, and treat **draft** and **unverified** items as hints. Without a client, work goes to `clients/_scratch/`.
 4. **Images only through the studio:** use `image_generate`, `image_edit`, `image_upscale` and `image_compare`. Never call image APIs directly or save images some other way, because only these tools record the history.
-5. **Approval is the person's decision.** Use `review` with approve or reject only when they say so.
+5. **Statuses are people's decisions.** A version is Needs review → **Selected** (the user: show it to the team) → the team's **Refine** (liked, needs changes; the next round starts from it) → **Submitted** (`submit`: sent to the client, waiting for feedback) → **Final** (`approve`: the client signed it off); **Rejected** is out of both decks, and **Reset** puts any of them back to Needs review. Set them with `review` only when the person says so.
 
 ## Tools (MCP `stacked-studio`, also `studio run <tool> '<json>'`)
 
@@ -20,10 +20,12 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 | `search` | Keyword + semantic search over briefs, decks, comments, products, references, past images, and Drive files once they're indexed |
 | `image_generate` | New images: text-to-image, references with roles (product, reference, style, person, layout), variations |
 | `image_edit` | Changes to an image: mode `edit` makes the next version, mode `branch` starts a new direction |
+| `batch_save`, `batch_get`, `image_batch` | Several deliverables at once: plan every prompt in one batch, approve once, make them in parallel (pipeline `deck-batch`) |
 | `image_upscale`, `image_compare` | A bigger version; a side-by-side comparison with a prompt diff and the pick |
-| `history`, `review` | Every version of an image; approve, reject, rate, like, comment |
+| `prompt_from_image` | Nano Banana + Gemini: Gemini 3.1 Pro reads 1–4 images and writes a prompt or description (no image made, a fraction of a cent, kept in `_records/prompt_reads.jsonl`) |
+| `history`, `review` | Every version of an image; select, refine, submit, approve (Final), reject, reset, rate, like, comment |
 | `review_notes` | An asset's "changes requested" list: list, add, mark done, remove (shown on the review deck and in the Workbench) |
-| `review_deck`, `prune_rejected` | Keep the project's review deck up to date in place (comments stay attached; `paused` and `shortlist` in project.yaml); free disk space from rejected images kept on Drive |
+| `review_deck`, `prune_rejected` | Keep the project's two decks up to date in place: `target: draft` (every version and round, rejected left out) and `target: team` (what the team should see now); `redraw: [codes]` touches only those assets; comments stay attached. Free disk space from rejected images kept on Drive |
 | `drive_index`, `drive_fetch`, `drive_save` | The client's Google Drive folder: make it searchable, download a file once, save an image (link recorded) |
 | `deck_import` | Import or re-sync a Google Slides deck: text, notes, every comment thread |
 | `deck_import_file` | File a downloaded deck's (.pptx) images: asset slides → their deliverables, section mood/overview → the project's sections, the rest → library references |
@@ -72,4 +74,4 @@ Real providers cost money: roughly $0.04–0.15 per image, and more at 4K. Explo
 5. **Adding a capability:** a skill folder in `skills/` (or `pipelines/` for chains), with `name`, `description` and `metadata.area` and `metadata.tools`. Prefer a skill over a new tool. Add a tool only when an agent can't do the job with the existing ones.
 6. **Tests never make paid calls.** They use the test provider and fake servers: `npm test` and `cd py && uv run --group dev pytest`.
 7. Ask before pushing, publishing, adding a dependency, or anything that costs money. Commit only when asked.
-8. **Words for the person:** Image, Version, History, Refine, New direction, Approved, Rejected, Needs review. Don't use generation, lineage or hash.
+8. **Words for the person:** Image, Version, History, Needs review, Selected, Refine, Submitted, Final, Rejected, Reset, Regenerate, Edit, New direction. Don't use generation, lineage or hash.

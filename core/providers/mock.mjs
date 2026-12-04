@@ -7,7 +7,7 @@ import { makePng } from '../png.mjs';
 export const id = 'test';
 export const label = 'Test images (free)';
 export const keyService = null;
-export const kinds = ['image', 'upscale', 'embed'];
+export const kinds = ['image', 'upscale', 'embed', 'text'];
 export const MODELS = { 'test-gradient-1': { label: 'Test gradient' } };
 export const DEFAULT_MODEL = 'test-gradient-1';
 export const estimate = () => 0;
@@ -39,4 +39,12 @@ export async function embed({ texts, dims = 64 }) {
     for (const w of String(t).toLowerCase().match(/[a-z0-9]+/g) ?? []) v[parseInt(sha256(w).slice(0, 6), 16) % dims] += 1;
     return v;
   });
+}
+
+export const DEFAULT_TEXT_MODEL = 'test-text-1';
+export const estimateText = () => 0;
+/** A fixed, offline "reading" so prompt_from_image can be tested without a key. */
+export async function text({ prompt, references = [] }) {
+  const tag = references.map((r) => sha256(r.data).slice(0, 8)).join(',');
+  return { text: `Test prompt for ${references.length} image(s) [${tag}]: ${String(prompt).slice(0, 40)}`, model: DEFAULT_TEXT_MODEL, cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 } };
 }

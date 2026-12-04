@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { StudioError } from './errors.mjs';
 import { mediaPath } from './media.mjs';
+import { effectiveDirection } from './directions.mjs';
 import { addReview, requireGeneration, reviewsFor } from './records.mjs';
 import { layout, SCRATCH } from './workspace.mjs';
 
@@ -11,8 +12,10 @@ import { layout, SCRATCH } from './workspace.mjs';
 // Neither approves or rejects: that stays with the person.
 
 export const RUBRIC = 'image-v2';
-export const AREAS = ['messaging', 'brief_alignment', 'visual_execution', 'technical', 'brand_alignment'];
-const WEIGHTS = { messaging: 0.3, brief_alignment: 0.25, visual_execution: 0.25, brand_alignment: 0.15, technical: 0.05 };
+// direction_alignment: matches the asset's approved direction (concept, locked items, references).
+// group_consistency: matches the other assets in its group (palette, light, mood, recurring elements).
+export const AREAS = ['messaging', 'brief_alignment', 'visual_execution', 'technical', 'brand_alignment', 'direction_alignment', 'group_consistency'];
+const WEIGHTS = { messaging: 0.3, brief_alignment: 0.25, visual_execution: 0.25, brand_alignment: 0.15, technical: 0.05, direction_alignment: 0.25, group_consistency: 0.1 };
 
 const ratio = (a) => {
   const [w, h] = String(a).split(':').map(Number);
@@ -67,7 +70,24 @@ export async function basics({ id, output = 0, aspect, min_px }) {
       checks.push({ check: 'brand_palette', ok: near >= 0.4, detail: `${Math.round(near * 100)}% of the image is close to a brand colour (${brand.join(', ')})` });
     }
   } else if (brand.length) checks.push({ check: 'brand_palette', ok: null, detail: 'skipped: install the media tools to compare colours (./setup.sh --with-media)' });
-  return { id, output, checks, palette, brand_palette: brand, passed: checks.every((c) => c.ok !== false) };
+  // The asset's direction palette (its own or its group's), when it has one.
+  const dirPal = directionPalette(g);
+  if (dirPal.length && palette) {
+    const near = palette.filter((p) => Math.min(...dirPal.map((b) => deltaE(p.hex, b))) < 20).reduce((s, p) => s + p.share, 0);
+    checks.push({ check: 'direction_palette', ok: near >= 0.4, detail: `${Math.round(near * 100)}% of the image is close to the direction palette (${dirPal.join(', ')})` });
+  } else if (dirPal.length) checks.push({ check: 'direction_palette', ok: null, detail: 'skipped: install the media tools to compare colours (./setup.sh --with-media)' });
+  return { id, output, checks, palette, brand_palette: brand, direction_palette: dirPal, passed: checks.every((c) => c.ok !== false) };
+}
+
+/** Hex colours in the direction the image's deliverable follows (asset over group). */
+function directionPalette(g) {
+  if (!g.deliverable || g.client === SCRATCH) return [];
+  try {
+    const v = effectiveDirection(g.client, g.project, g.deliverable).direction.palette?.value;
+    return [...new Set((String(Array.isArray(v) ? v.join(' ') : v ?? '').match(/#[0-9A-Fa-f]{6}\b/g) ?? []).map((x) => x.toUpperCase()))];
+  } catch {
+    return [];
+  }
 }
 
 /** The verdict rule from the creative-qa skill, applied in code so it means the same every time. */
@@ -83,13 +103,16 @@ export function verdictFor(scores) {
 }
 
 /** Saves an agent's creative-qa result as a "check" in the image's review log. */
-export function recordCheck({ id, output = 0, scores = {}, labels = [], suggestions = [], summary = null, aesthetic = null }) {
+export function recordCheck({ id, output = 0, scores = {}, labels = [], suggestions = [], summary = null, aesthetic = null, locked = [] }) {
   requireGeneration(id);
   for (const k of Object.keys(scores)) if (!AREAS.includes(k)) throw new StudioError(`Unknown area "${k}". Use: ${AREAS.join(', ')}.`);
-  const { overall, verdict } = verdictFor(scores);
-  const value = { rubric: RUBRIC, verdict, overall, scores, labels, suggestions: suggestions.slice(0, 3), aesthetic };
+  const v0 = verdictFor(scores);
+  const overall = v0.overall;
+  // A locked or required item of the direction that isn't in the image always means changes are needed.
+  const verdict = locked.some((l) => l.ok === false) && v0.verdict === 'meets_brief' ? 'needs_changes' : v0.verdict;
+  const value = { rubric: RUBRIC, verdict, overall, scores, labels, suggestions: suggestions.slice(0, 3), aesthetic, ...(locked.length ? { locked } : {}) };
   const e = addReview({ target: id, output, action: 'check', value, note: summary });
-  return { id, output, check: e.id, verdict, overall, labels_wrong: labels.filter((l) => l.ok === false).length };
+  return { id, output, check: e.id, verdict, overall, labels_wrong: labels.filter((l) => l.ok === false).length, locked_missed: locked.filter((l) => l.ok === false).length };
 }
 
 export function checksFor(g, output = 0) {

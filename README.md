@@ -6,7 +6,7 @@ An AI creative production toolkit you use through **Claude Code**, **Codex** or 
 - **Start anywhere.** Start from a prompt, an image, a brief or a reference. Each capability works on its own or chained with others.
 - **Every version is kept.** That includes prompts, references, settings, versions, comments and approvals.
 - **Client work stays private.** Client folders are gitignored. You share them as zips through your team's Google Drive.
-- **Swappable models.** Gemini (Nano Banana) and fal.ai are built in, and adding a provider means writing one file.
+- **Swappable models.** Gemini (Nano Banana), fal.ai (incl. Seedream) and BytePlus (Seedream, direct) are built in, and adding a provider means writing one file.
 
 ## Start
 

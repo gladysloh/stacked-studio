@@ -384,5 +384,5 @@ export function importPptx(client, file, { project, force = false } = {}) {
       writeYamlAtomic(y, { ...readYaml(y, {}), images_from: { file: path.basename(file), imported: new Date().toISOString(), slides: slides.length } });
     }
   }
-  return { ...counts, working_deck: match?.url ?? null, deliverables: counts.deliverables.size, images_stored: [...stored.values()].filter(Boolean).length };
+  return { ...counts, working_deck: match?.url ?? null, codes: [...counts.deliverables].sort(), deliverables: counts.deliverables.size, images_stored: [...stored.values()].filter(Boolean).length };
 }

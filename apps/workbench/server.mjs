@@ -11,7 +11,7 @@ import { listProviders } from '../../core/providers/index.mjs';
 import { history, listGenerations, withReview } from '../../core/records.mjs';
 import { pickAgent, Runner } from '../../core/runner.mjs';
 import { spendSummary } from '../../core/spend.mjs';
-import { clientDir, listClients, listProjects, resolveClient, SCRATCH } from '../../core/workspace.mjs';
+import { clientDir, deliverableDir, listClients, listProjects, resolveClient, SCRATCH } from '../../core/workspace.mjs';
 import { clientPage, clientsOverview, deliverablePage, projectPage } from '../../core/projects.mjs';
 import { addToInbox, fileInbox, listInbox } from '../../core/inbox.mjs';
 import { organiseClient } from '../../core/organise.mjs';
@@ -41,6 +41,7 @@ function board({ client, project, status }) {
 
 export async function startServer({ port = 4321, host = '127.0.0.1', open = true, quiet = false } = {}) {
   const runner = new Runner();
+  let studio3d = null; // the 3D Studio server, once someone opens it
   const token = crypto.randomBytes(24).toString('base64url');
   let actual = port;
   const hosts = () => [`127.0.0.1:${actual}`, `localhost:${actual}`];
@@ -151,6 +152,11 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
       const b = await readBody(req);
       return send(res, 200, await runOp('review', { id: b.id, output: b.output ?? 0, action: b.action, note: b.note, value: b.value }));
     }
+    if (m === 'POST' && parts[0] === 'deck') {
+      // Updates the draft or the team review deck; `codes` redraws only those assets.
+      const b = await readBody(req);
+      return send(res, 200, await runOp('review_deck', { client: b.client, project: b.project, target: b.target === 'team' ? 'team' : 'draft', ...(b.codes?.length ? { redraw: b.codes } : {}) }));
+    }
     if (m === 'POST' && parts[0] === 'notes') {
       const b = await readBody(req);
       return send(res, 200, await runOp('review_notes', { client: b.client, project: b.project, deliverable: b.deliverable, action: b.action, change: b.change, from: b.from, index: b.index }));
@@ -159,6 +165,18 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
       const b = await readBody(req);
       // Viewing a comparison records nothing; picking one records the comparison and the pick.
       return send(res, 200, compare({ items: b.items, pick: b.pick ?? null, note: b.note ?? null, record: Boolean(b.pick) }));
+    }
+    if (m === 'POST' && parts[0] === 'studio3d') {
+      // Opens an asset's 3D Studio: the scene editor runs alongside the Workbench (started once, on its own port).
+      const b = await readBody(req);
+      const dir = deliverableDir(client(b.client), String(b.project ?? ''), String(b.code ?? ''));
+      if (!dir) return send(res, 404, { error: 'No such asset.' });
+      if (!studio3d) {
+        const { startScene } = await import('../scene/server.mjs');
+        studio3d = startScene({ port: 0, open: false, quiet: true });
+        studio3d.catch(() => (studio3d = null)); // try again next time
+      }
+      return send(res, 200, { url: (await studio3d).urlFor(dir) });
     }
     if (m === 'GET' && parts[0] === 'runs') return send(res, 200, runner.list());
     if (m === 'POST' && parts[0] === 'runs' && parts.length === 1) {
@@ -216,5 +234,8 @@ export async function startServer({ port = 4321, host = '127.0.0.1', open = true
       spawn(opener, [link], { stdio: 'ignore', detached: true, shell: process.platform === 'win32' }).unref();
     } catch {}
   }
-  return { server, port: actual, link, token, runner, close: () => new Promise((r) => server.close(r)) };
+  return { server, port: actual, link, token, runner, close: async () => {
+      if (studio3d) await (await studio3d.catch(() => null))?.close();
+      await new Promise((r) => server.close(r));
+    } };
 }

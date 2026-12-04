@@ -16,9 +16,8 @@ test('product images get their name, shape and exact label spelled out in the pr
   const img = await runOp('image_generate', { prompt: 'jar on marble', client: slug, project: 'Spring', inputs: [{ sha: p.cutouts[0].sha, role: 'product' }] });
   const { requireGeneration } = await import('../core/records.mjs');
   const rec = requireGeneration(img.id);
-  // One product: name and label only; the photo carries the shape.
-  assert.match(rec.product_identity, /Reference image 1 is Night Jar\. /);
-  assert.doesNotMatch(rec.product_identity, /amber glass jar/);
+  // One product still gets its shape: the photo alone lets details drift.
+  assert.match(rec.product_identity, /Reference image 1 is Night Jar: a squat amber glass jar with a flat gold lid\. /);
   assert.match(rec.product_identity, /reads exactly, top to bottom, line by line: SHAPECO \/ NIGHT JAR/);
   assert.equal(rec.prompt, 'jar on marble'); // the person's prompt is stored as written
 });
@@ -57,5 +56,5 @@ test('a product size is always given, even for one product', async () => {
   assert.equal(p.size, 'a 60 g travel can, about the length of a hand');
   const rec = requireGeneration((await runOp('image_generate', { prompt: 'can on sand', client: slug, project: 'Spring', inputs: [{ sha: p.cutouts[0].sha, role: 'product' }] })).id);
   assert.match(rec.product_identity, /Real size: a 60 g travel can, about the length of a hand\./);
-  assert.doesNotMatch(rec.product_identity, /slim gold can/); // still no shape for one product
+  assert.match(rec.product_identity, /Mini Can: a slim gold can\./); // shape given for one product too
 });
