@@ -3,7 +3,7 @@
 name: Our Studio
 
 defaults:
-  image_provider: gemini        # gemini | fal
+  image_provider: gemini        # gemini | fal | byteplus
   image_model: gemini-3.1-flash-image
   daily_cap_usd: 10             # per person; anyone can lower their own
   aspect: "4:5"

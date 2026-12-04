@@ -38,13 +38,25 @@ Without a key the studio makes free placeholder images, so you can try every flo
 
 ```
 skills/        creative capabilities (SKILL.md, plain markdown)
-pipelines/     chains of skills (brief → concepts, KV → adapts, product visual sets)
+pipelines/     chains of skills (brief → concepts, KV → adapts, product visual sets, 3D first)
 agents/        two subagents: creative-director (review), researcher
-core/          the shared core: records, media, search, providers, MCP, CLI operations
-py/            optional Python media tools (uv)
-apps/workbench the browser Workbench
-clients/       your private client folders (gitignored)
+shots/         the shot vocabulary: angles, placements, poses, lighting… (no images)
+core/          the shared core: records, media, search, providers, decks, Google, MCP, CLI operations
+apps/          browser apps: workbench (review), scene (3D Studio), stage (Blender scenes)
+py/            optional Python media tools (uv) and Blender scripts
+bin/ scripts/  the studio command; setup and checks
+docs/ test/
 ```
+
+**Public and private.** Everything above is public and shareable. Your work stays on your computer and out of Git:
+
+| Private (gitignored) | What |
+|---|---|
+| `clients/` | Client folders: brand, products, decks, projects ([layout](docs/client-folders.md)) |
+| `media/` | Every image, stored once by hash. Data, not a cache: never delete it |
+| `team/` | The team pack (shared defaults, Drive root) |
+| `.cache/` | Search index and Drive state; rebuildable |
+| `~/.stacked-studio/` | Your keys, settings and spending log |
 
 `studio help` lists every command. `studio doctor` checks everything.
 

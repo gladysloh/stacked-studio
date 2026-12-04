@@ -1,43 +1,84 @@
 # Client folders
 
-Each client is one folder in `clients/`. It's private: never in Git, and shared only through the team's Drive. Everything about the client lives here, in folders named for people.
+Each client is one folder in `clients/`. It's private: never in Git, and shared only through the team's Drive. Everything about the client lives here, in folders named for people. This page is the one description of the layout; the code reads it from `layout` in `core/workspace.mjs`.
 
 ```
 clients/<client>/
-├── client.yaml        Who the client is, plus links: Drive folder, decks, Figma, Pinterest, competitors
+├── client.yaml                Who the client is, plus links: Drive folder, decks, Figma, Pinterest, competitors
 ├── brand/
-│   ├── brand.md       The approved brand rules (palette, type, tone, do's and don'ts). The studio follows these.
-│   ├── notes/         Drafts and unverified notes (from decks, feedback, research). Hints, not rules.
-│   └── logos/
-├── products/
-│   ├── <product>/     One folder per real product: product.yaml (exact name, label text), photos/, cutouts/
-│   └── _groups/       Duos, trios, line-ups: shots with several products together
-├── library/
-│   ├── references/    Other people's images to learn from, sorted by subject and tagged (angle, light, layout…)
-│   ├── past-work/     The client's own finished campaigns
-│   └── moodboards/    Research boards, one folder each
-├── decks/             Google Slides decks: slide text, speaker notes, every comment thread
-├── inbox/             New images waiting to be sorted (see below)
-└── projects/
-    └── <project>/                 One per brief, e.g. summer-launch
-        ├── brief.md               The project brief
-        ├── references/<section>/  Mood and overview images shared by a section of the deck (e.g. "Hero series"), stored once
-        ├── <CODE>-<name>/         One per deliverable, e.g. D01-night-serum-hero
-        │   ├── brief.md           What this asset must say and show
-        │   ├── references/        Inspiration from the deck (mood, lighting, overview)
-        │   ├── versions/          Every image made for it: deck-NN (earlier rounds) and CODE_vN_… (made in the studio)
-        │   ├── final/             Approved images only
-        │   └── concepts/          Concept write-ups, when directions are developed
-        ├── 01 Working/ …          Optional groups: asset folders can sit one level down in numbered
-        │                          folders (01 Working, 02 Approved, 03 Other); the studio finds them by code
-        └── _records/              The studio's history: every version's prompt, settings and approvals. Don't edit.
+│   ├── brand.md               The approved brand rules (palette, type, tone, do's and don'ts). The studio follows these.
+│   ├── notes/                 Drafts and unverified notes (from decks, feedback, research). Hints, not rules. history/ keeps earlier versions.
+│   ├── logos/
+│   └── assets/                Other brand material: patterns, textures, fabric swatches
+├── products/                  Shared by every project
+│   ├── <product>/
+│   │   ├── product.yaml       Exact name, label text, the locked description, real size (model_3d.size_mm)
+│   │   ├── photos/  cutouts/  Packshots to use as product inputs
+│   │   └── 3d/                The product's 3D model (see "3D work")
+│   └── _groups/<group>/       Duos, trios, line-ups: shots with several products together
+├── library/                   Shared by every project
+│   ├── references/<subject>/  Other people's images to learn from, sorted by subject and tagged (angle, light, layout…)
+│   ├── past-work/             The client's own finished campaigns
+│   └── moodboards/<board>/    Research boards (board.yaml + images), one folder each
+├── decks/<deck>/              Google Slides decks: slide text, speaker notes, every comment thread
+├── inbox/                     New images waiting to be sorted (see below)
+├── _archive/                  Old exports and migration logs. The studio doesn't read it.
+└── projects/<project>/        One per brief, e.g. summer-launch
+    ├── project.yaml           Name, deck links, and `groups` (the deck's asset groups, in order)
+    ├── brief.md               The project brief
+    ├── sections.yaml          Which deck section each asset belongs to
+    ├── renumber.yaml          When the working deck renumbered its assets
+    ├── references/<section>/  Mood and overview images shared by a section of the deck, stored once
+    ├── directions/<group>.yaml  A creative direction shared by a group of assets
+    ├── looks/<look>.yaml      A shared look (sky, sea, light) applied to several assets
+    ├── progress/YYYY-MM-DD.md The day's working log
+    ├── versions/generated/    Images made for the project but not for one asset (managed by the studio)
+    ├── <CODE>-<name>/         One per deliverable, e.g. ABC001-night-serum-hero
+    │   ├── deliverable.yaml   Code, `group` (Working, Approved, Other…), messaging, deck images
+    │   ├── brief.md           What this asset must say and show
+    │   ├── direction.yaml     Its creative direction, when developed
+    │   ├── references/        Inspiration from the deck (mood, lighting, overview); round-N/ for a round's references
+    │   ├── concepts/          Concept write-ups
+    │   ├── versions/          Every image made for it: deck-NN (earlier rounds) and, by status, generated/ selected/ refine/ submitted/ rejected/
+    │   ├── final/             Final (client-approved) images only
+    │   ├── 3d/                Its 3D scene (see "3D work")
+    │   └── experiments/<topic>/  Test runs and their prompts, kept for reference
+    ├── _archive/<CODE>-<name>/  Assets dropped from the deck
+    └── _records/              The studio's history: every version's prompt, settings and approvals. Don't edit.
+clients/_scratch/              Work without a client, same layout (projects/scratch/ by default)
 ```
+
+**Shared or per asset?** Anything more than one asset uses lives one level up: product models in `products/`, a section's mood images in `projects/<p>/references/<section>/`, looks and group directions in the project. An asset points to them in its `deliverable.yaml` or `scene.json`; it doesn't keep a copy.
+
+**Groups are a field, not a folder.** Asset folders always sit directly in the project. The deck's grouping (Working, Approved, Other) is `group:` in each `deliverable.yaml`, and the Workbench shows it as headings. Older projects with `01 Working/`-style folders are still read.
+
+**Names:** lowercase with hyphens for everything the studio makes; asset folders `<CODE>-<name>` (the name at most 40 characters); versions of a hand-made file end in `-v1`, `-v2`…; a leading `_` marks folders the studio keeps for itself or archives. No spaces.
+
+## 3D work
+
+A product's model is made once and used by every scene, so it lives with the product. A scene belongs to one asset.
+
+```
+products/<product>/3d/
+├── <product>-vN.blend / .glb / -args-vN.json   One file per version (variants as -closed, -opened…)
+├── views/ (or views-vN/)                       Check renders next to the packshot
+└── archive/                                    Versions no longer used
+
+projects/<p>/<CODE>-<name>/3d/
+├── scene.json                 The 3D Studio's set (products are linked from products/, never copied)
+├── renders/  textures/  hdri/  Saved by the 3D Studio
+├── scene/                     The current Blender scene: <code>-scene-vN.blend with its scene-args-vN.json, layout-vN.png, scripts/, prompts/
+├── <topic>/                   Trials (lookdev, lighting…), one folder per topic; the chosen one marked chosen-…
+└── archive/                   Earlier builds
+```
+
+Keep a scene's files where they are once made: Blender finds textures by their place next to the `.blend` file, so moving files inside `3d/` breaks them. Move the whole asset folder instead (that keeps working).
 
 ## Three kinds of things
 
 - **The record:** `.yaml`, `.md` and `.jsonl` files. These are the truth. You can read them, and edit briefs, brand rules and notes freely. Don't edit `_records/`.
-- **Images:** named copies of every image, placed where you'd expect them. They take no extra disk space on a Mac. The studio rebuilds them from the record (`studio organise <client>`), so renaming or deleting one doesn't lose anything.
-- **Your own files:** anything you add yourself is never moved, renamed or deleted by the studio.
+- **Images:** named copies of every recorded image, placed where you'd expect them. The originals are in `media/` (by hash), and the copies take no extra disk space on a Mac. The studio rebuilds them from the record (`studio run organise_folders '{"client":"<client>"}'`), so renaming or deleting one doesn't lose anything.
+- **Your own files:** anything you add yourself (3D scenes, scripts, experiments) is never moved, renamed or deleted by the studio.
 
 ## Why an inbox?
 

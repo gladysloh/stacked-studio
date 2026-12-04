@@ -4,6 +4,7 @@ import { author, settings } from './config.mjs';
 import { StudioError } from './errors.mjs';
 import { readYaml, writeYamlAtomic } from './fsutil.mjs';
 import { newId } from './ids.mjs';
+import { mediaPath } from './media.mjs';
 import { pickProvider } from './providers/index.mjs';
 import { checkBudget } from './spend.mjs';
 import { ensureProject, layout, resolveClient } from './workspace.mjs';
@@ -246,11 +247,14 @@ async function syncInBackground(client, project, id, codes) {
   return out;
 }
 
+// Batch files keep the image paths from when they ran; the image store can move since, so find each by its hash.
+const currentFile = (f) => mediaPath(path.basename(String(f)).match(/^([0-9a-f]{64})\./)?.[1]) ?? f;
+
 function summary(b, extra) {
   return {
     id: b.id,
     status: b.status,
-    items: b.items.map((i) => ({ key: i.key, code: i.code, status: i.status, generation: i.generation ?? null, files: i.files ?? [], cost_usd: i.cost_usd ?? 0, error: i.error ?? null })),
+    items: b.items.map((i) => ({ key: i.key, code: i.code, status: i.status, generation: i.generation ?? null, files: (i.files ?? []).map(currentFile), cost_usd: i.cost_usd ?? 0, error: i.error ?? null })),
     done: b.items.filter((i) => i.status === 'done').length,
     failed: b.items.filter((i) => i.status === 'failed').length,
     cost_usd: Math.round(b.items.reduce((s, i) => s + (i.cost_usd ?? 0), 0) * 1000) / 1000,

@@ -27,6 +27,9 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 | `review_notes` | An asset's "changes requested" list: list, add, mark done, remove (shown on the review deck and in the Workbench) |
 | `review_deck`, `prune_rejected` | Keep the project's two decks up to date in place: `target: draft` (every version and round, rejected left out) and `target: team` (what the team should see now); `redraw: [codes]` touches only those assets; comments stay attached. Free disk space from rejected images kept on Drive |
 | `drive_index`, `drive_fetch`, `drive_save` | The client's Google Drive folder: make it searchable, download a file once, save an image (link recorded) |
+| `drive_project_folders`, `drive_push_versions`, `drive_push` | A project's Drive status folders (01_Generated … 06_Review Decks); upload versions not on Drive yet; mirror the readable folders (logos, products, library, final…) |
+| `direction_seed`, `direction_get`, `direction_save`, `direction_approve` | An asset's (or a deck group's) creative direction in `direction.yaml`: start it from the deck, read it, change it, approve it |
+| `inbox_list`, `inbox_file` | Images waiting in `inbox/`, and filing each one (product photo, reference, past work, an asset's reference) |
 | `deck_import` | Import or re-sync a Google Slides deck: text, notes, every comment thread |
 | `deck_import_file` | File a downloaded deck's (.pptx) images: asset slides → their deliverables, section mood/overview → the project's sections, the rest → library references |
 | `sheet_read`, `sheet_write` | Shot lists and batch inputs from Google Sheets; write status and links back |
@@ -54,13 +57,16 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 The full layout and what each folder is for: `docs/client-folders.md`. In short:
 
 ```
-clients/<client>/client.yaml, brand/{brand.md, notes/, logos/}, products/{<p>/, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
-clients/<client>/projects/<project>/brief.md, <CODE>-<name>/{brief.md, references/, versions/, final/, concepts/}, _records/
+clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/{<p>/{product.yaml, photos/, cutouts/, 3d/}, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
+clients/<client>/projects/<project>/project.yaml, brief.md, references/<section>/, directions/, looks/, progress/, _archive/, _records/
+clients/<client>/projects/<project>/<CODE>-<name>/deliverable.yaml (code, group), brief.md, direction.yaml, references/, versions/, final/, concepts/, 3d/, experiments/
 ```
 
 - Briefs, brand rules, notes, concepts and moodboards are plain files: read and write them directly. Never edit `_records/` (records are never changed), and only add approvals through `review`.
 - New brand facts go into `brand/notes/` as drafts. Only the person promotes them to `brand/brand.md`.
-- Images live in `.cache/media/` by hash. The readable copies in client folders are rebuilt by `organise_folders`. Files people add themselves are never touched.
+- Asset folders always sit directly in the project; their deck group (Working, Approved, Other) is `group:` in `deliverable.yaml`. Never make group folders.
+- Shared things live one level up and are pointed to, not copied: product models in `products/<p>/3d/`, a section's mood in `projects/<p>/references/<section>/`. An asset's own 3D work is its `3d/` folder (`scene/` current Blender scene, `<topic>/` trials, `archive/`; `scene.json` + `renders/` from the 3D Studio); don't move files inside it (Blender finds textures by their place).
+- Images live in `media/` by hash (private data, not a cache). The readable copies in client folders are rebuilt by `organise_folders`. Files people add themselves are never touched.
 - New images people drop in `inbox/` get filed with the `organise-inbox` skill.
 
 ## Cost

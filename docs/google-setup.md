@@ -3,7 +3,7 @@
 The studio works without Google. Connecting it adds:
 
 - **Drive as the shared library.** Search a client's Drive folder by file name, folder and description, and download only what you use.
-- **Save to Drive.** Approved images go to `<client folder>/Studio/<project>/`, and the Drive link is kept in the image's history.
+- **Save to Drive.** Images go to `<client folder>/<project>/` in a folder per status (`01_Generated`, `02_Rejected`, `03_Selected`, `04_Submitted`, `05_Final`, with `06_Review Decks`), and move when their status changes. The Drive link is kept in the image's history.
 - **Slides.** Import or re-sync a deck's text, speaker notes and every comment thread.
 - **Sheets.** Read shot lists or batch inputs, and write status and links back.
 - **Client packs on Drive.** `studio client export <client> --drive`, then `studio client import <Drive link>`.
@@ -17,7 +17,7 @@ Shared Drive "Studio"
 │   ├── Brand guidelines/
 │   ├── Products/
 │   ├── Decks/
-│   └── Studio/<project>/   images saved by the studio
+│   └── <project>/          made by the studio: 01_Generated … 05_Final, 06_Review Decks
 └── …
 ```
 
