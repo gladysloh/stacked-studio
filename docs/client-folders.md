@@ -1,5 +1,7 @@
 # Client folders
 
+> This page describes the **current** layout. The target architecture, and the rules the core will enforce, are in [architecture.md](architecture.md). This page is replaced when that migration is done.
+
 Each client is one folder in `clients/`. It's private: never in Git, and shared only through the team's Drive. Everything about the client lives here, in folders named for people. This page is the one description of the layout; the code reads it from `layout` in `core/workspace.mjs`.
 
 ```

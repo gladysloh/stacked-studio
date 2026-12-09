@@ -52,7 +52,7 @@ docs/ test/
 
 | Private (gitignored) | What |
 |---|---|
-| `clients/` | Client folders: brand, products, decks, projects ([layout](docs/client-folders.md)) |
+| `clients/` | Client folders: brand, products, decks, projects ([layout](docs/client-folders.md), [target architecture](docs/architecture.md)) |
 | `media/` | Every image, stored once by hash. Data, not a cache: never delete it |
 | `team/` | The team pack (shared defaults, Drive root) |
 | `.cache/` | Search index and Drive state; rebuildable |

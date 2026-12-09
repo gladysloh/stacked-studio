@@ -54,7 +54,7 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 
 ## Clients (private: `clients/` is gitignored)
 
-The full layout and what each folder is for: `docs/client-folders.md`. In short:
+The full layout and what each folder is for: `docs/client-folders.md` (current). The target architecture and its rules (being built in phases): `docs/architecture.md`. In short:
 
 ```
 clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/{<p>/{product.yaml, photos/, cutouts/, 3d/}, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
