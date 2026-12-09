@@ -79,9 +79,6 @@ export function migrateClient(client, { apply = false } = {}) {
     if (r.status !== 0) throw new StudioError(`Couldn't back up ${client}: ${String(r.stderr || '').trim()}`, 'Nothing was changed.');
   }
 
-  const placed = readJson(layout.organised(client), {}) ?? {};
-  const before = desiredTree(client);
-
   // 0. Group folders without spaces: "01 Working" → "01_Working". Whole folders move, so everything
   // inside (Blender textures in 3d/) keeps working.
   steps.group_folders = [];
@@ -99,6 +96,17 @@ export function migrateClient(client, { apply = false } = {}) {
       if (apply) fs.renameSync(from, to);
     }
   }
+
+  // What the studio placed, read after any folder rename so the paths match where the files are now
+  // (the manifest keys are renamed with their group folder).
+  let placed = readJson(layout.organised(client), {}) ?? {};
+  const renamed = steps.group_folders.filter((g) => g.to);
+  if (renamed.length) {
+    const fix = (k) => { for (const g of renamed) if (k === g.from || k.startsWith(`${g.from}/`)) return g.to + k.slice(g.from.length); return k; };
+    placed = Object.fromEntries(Object.entries(placed).map(([k, v]) => [fix(k), v]));
+    if (apply) writeJsonAtomic(layout.organised(client), placed);
+  }
+  const before = desiredTree(client);
 
   for (const p of listProjects(client)) {
     const assets = listDeliverables(client, p.slug);
@@ -190,9 +198,10 @@ export function migrateClient(client, { apply = false } = {}) {
           if (JUNK(path.basename(f))) continue;
           const sha = hashFile(f);
           if (placed[r] === sha || before.get(r) === sha) continue; // the studio's own copy
-          const to = path.join(layout.assetWork(d.dir, sub), path.relative(dir, f));
+          const want = path.join(layout.assetWork(d.dir, sub), path.relative(dir, f));
+          const to = freeName(path.dirname(want), path.basename(want)); // the name it really gets
           steps.hand_files.push({ asset: d.code, from: r, to: rel(to) });
-          if (apply) moveFile(f, freeName(path.dirname(to), path.basename(to)));
+          if (apply) moveFile(f, to);
         }
       }
     }

@@ -84,8 +84,15 @@ test('migrate renames group folders with spaces ("01 Working" → "01_Working");
   assert.equal(path.basename(path.dirname(a)), '01_Working');
   const old = path.join(ws.projectDir(c, p), '02 Approved');
   fs.mkdirSync(path.join(old, 'ABC002-two', '3d'), { recursive: true });
-  fs.writeFileSync(path.join(old, 'ABC002-two', 'deliverable.yaml'), 'code: ABC002\ngroup: Approved\n');
   fs.writeFileSync(path.join(old, 'ABC002-two', '3d', 'tex.png'), 'x');
+  // a readable copy the studio placed there before the rename
+  const { importFile } = await import('../core/media.mjs');
+  const { readYaml, writeYamlAtomic } = await import('../core/fsutil.mjs');
+  const img = importFile(pngFile(t.dir, 'ref.png', [5, 5, 5]));
+  writeYamlAtomic(path.join(old, 'ABC002-two', 'deliverable.yaml'), { code: 'ABC002', group: 'Approved', files: [{ sha: img.sha, role: 'reference' }] });
+  const { organiseClient } = await import('../core/organise.mjs');
+  organiseClient(c);
+  assert.ok(fs.existsSync(path.join(old, 'ABC002-two', 'references', 'reference-01.png')));
   assert.ok(checkClient(c).problems.some((x) => x.problem === 'Group folder name has a space'));
   assert.equal(migrateClient(c).summary.group_folders_renamed, 1);
   assert.ok(fs.existsSync(old), 'dry run changes nothing');
@@ -93,4 +100,8 @@ test('migrate renames group folders with spaces ("01 Working" → "01_Working");
   assert.ok(!fs.existsSync(old));
   assert.ok(fs.existsSync(path.join(ws.projectDir(c, p), '02_Approved', 'ABC002-two', '3d', 'tex.png')));
   assert.equal(ws.deliverableDir(c, p, 'ABC002'), path.join(ws.projectDir(c, p), '02_Approved', 'ABC002-two'));
+  // the studio's own copies are not mistaken for the person's files
+  const moved = path.join(ws.projectDir(c, p), '02_Approved', 'ABC002-two');
+  assert.ok(fs.existsSync(path.join(moved, 'references', 'reference-01.png')));
+  assert.ok(!fs.existsSync(path.join(moved, 'work')), 'nothing moved to work/');
 });
