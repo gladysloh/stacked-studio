@@ -49,7 +49,7 @@ clients/<client>/projects/<project>/
     concept.yaml                        name, status, idea, direction, look, references, source
     references/                         the concept's own references and board images
     video/                              treatment and shot list, when the concept is a film
-  NN <Group>/<CODE>-<slug>/             ASSET, in its group folder (01 Working, 02 Approved, 03 Other)
+  NN_<Group>/<CODE>-<slug>/             ASSET, in its group folder (01_Working, 02_Approved, 03_Other)
     asset.yaml                          code, title, group, concept, products, brief, files, review notes, rounds
     brief.md                            a readable view of asset.yaml (generated)
     direction.yaml                      this asset's direction (on top of its concept's)
@@ -126,7 +126,7 @@ clients/<client>/projects/<project>/
 6. **Naming.**
    - Folder and file names are lowercase with hyphens, at most 40 characters, cut on a word.
    - Codes are upper-case.
-   - Group folders are the one deliberate exception, `NN Title` (`01 Working`), so they read well in Finder.
+   - Group folders are `NN_Title` (`01_Working`): numbered so they sort in Finder, no spaces.
    - Version files are named `<CODE>-v<N>[-<i>].<ext>`.
    - Archives are always called `archive/`.
    - Dates are written `YYYY-MM-DD`.
@@ -150,7 +150,7 @@ clients/<client>/projects/<project>/
 | "I have a brand called Acme" | Creates `clients/acme/` with the whole tree and a `brand.md` template |
 | "New project: spring launch" / the first image for it | Creates `projects/spring-launch/` with a code prefix |
 | "Let's explore some concepts" | Creates `concepts/<name>/` for each idea (status `proposed`) |
-| Generate an image with no asset named | Creates the next asset (`01 Working/ABC004-<title>/`), linked to the concept, and saves v1 |
+| Generate an image with no asset named | Creates the next asset (`01_Working/ABC004-<title>/`), linked to the concept, and saves v1 |
 | Regenerate, edit, upscale or adapt an asset's image | Saves the next version in that asset, with `based_on` |
 | Generate for a code that doesn't exist | Stops and suggests the closest codes; nothing is written |
 | Build a product model | `products/<product>/3d/` |
@@ -167,13 +167,13 @@ clients/<client>/projects/<project>/
 2. "Here's the packshot."
    - It's filed to `products/serum/photos/`, with `product.yaml`.
 3. No project is named, so the image goes to `projects/scratch/`, and no asset code is given.
-   - The studio creates `01 Working/ABC001-serum-wet-stone/`.
+   - The studio creates `01_Working/ABC001-serum-wet-stone/`.
    - v1 lands in `versions/generated/ABC001-v1.png`.
 4. "Make the light softer" gives v2 in the same folder, with `based_on: v1`.
 
 **A deck import with 20 assets in 4 sections.**
 1. Each section becomes `concepts/<section>/`, with its mood images in `concepts/<section>/references/`.
-2. Each asset gets `NN <Group>/<CODE>-<title>/`, with `asset.yaml` linked to its concept.
+2. Each asset gets `NN_<Group>/<CODE>-<title>/`, with `asset.yaml` linked to its concept.
 3. The deck's current visual becomes `v0`.
 4. A reference used by one asset lives in that asset. One shared by a section lives in the concept. One used across the brand lives in the library. Each is stored once.
 

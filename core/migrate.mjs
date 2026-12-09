@@ -7,8 +7,8 @@ import { importFile } from './media.mjs';
 import { desiredTree, organiseClient } from './organise.mjs';
 import { writeDeckConcepts } from './sections.mjs';
 import { writeMeta } from './schemas.mjs';
-import { DIRS } from './layout.mjs';
-import { SCRATCH, clientDir, ensureDir, findConcept, layout, listDeliverables, listProjects } from './workspace.mjs';
+import { DIRS, groupFolder, groupLabel } from './layout.mjs';
+import { SCRATCH, clientDir, ensureDir, isGroupFolder, projectDir, findConcept, layout, listDeliverables, listProjects } from './workspace.mjs';
 
 // Phase 4 of docs/architecture.md: brings a client folder made before the architecture in line with it.
 // Dry run by default: it lists every change. With apply, it first makes a backup (a clone of the client
@@ -81,6 +81,24 @@ export function migrateClient(client, { apply = false } = {}) {
 
   const placed = readJson(layout.organised(client), {}) ?? {};
   const before = desiredTree(client);
+
+  // 0. Group folders without spaces: "01 Working" → "01_Working". Whole folders move, so everything
+  // inside (Blender textures in 3d/) keeps working.
+  steps.group_folders = [];
+  for (const p of listProjects(client)) {
+    const base = projectDir(client, p.slug);
+    for (const n of fs.readdirSync(base)) {
+      const from = path.join(base, n);
+      if (!isGroupFolder(from) || !/\s/.test(n)) continue;
+      const to = path.join(base, groupFolder(Number(n.slice(0, 2)), groupLabel(n)));
+      if (fs.existsSync(to)) {
+        steps.group_folders.push({ from: rel(from), skipped: `${rel(to)} is already there` });
+        continue;
+      }
+      steps.group_folders.push({ from: rel(from), to: rel(to) });
+      if (apply) fs.renameSync(from, to);
+    }
+  }
 
   for (const p of listProjects(client)) {
     const assets = listDeliverables(client, p.slug);
@@ -223,6 +241,7 @@ export function migrateClient(client, { apply = false } = {}) {
     applied: apply,
     ...(backup ? { backup: path.relative(path.dirname(path.dirname(backup)), backup) } : {}),
     summary: {
+      group_folders_renamed: steps.group_folders.filter((x) => !x.skipped).length,
       refs_to_ids: steps.refs.length,
       concepts: steps.concepts.length,
       experiments_to_work: steps.work.length,
@@ -246,6 +265,7 @@ export function renderMigration(r) {
   const s = r.summary;
   const lines = [
     `${r.applied ? 'Migrated' : 'Dry run (nothing changed)'}: ${r.client}${r.backup ? ` · backup in ${r.backup}` : ''}`,
+    `  Group folders renamed without spaces (01 Working → 01_Working): ${s.group_folders_renamed}`,
     `  Record pointers updated (deck board refs → image ids, prompt files → work/): ${s.refs_to_ids}`,
     `  Deck sections that become concepts: ${s.concepts} (${r.steps.concepts.map((c) => `${c.concept} · ${c.assets} assets${c.merged ? ` (+ ${c.merged.join(', ')})` : ''}`).join('; ')})`,
     `  experiments/ folders renamed to work/: ${s.experiments_to_work}`,

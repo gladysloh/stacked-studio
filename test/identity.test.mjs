@@ -25,7 +25,7 @@ test('no asset code: the image gets a new asset with the next code, in the first
   assert.equal(a.deliverable, 'ABC001');
   assert.equal(a.version, 1);
   const dir = ws.deliverableDir('abc-studio', 'launch', 'ABC001');
-  assert.equal(path.relative(ws.projectDir('abc-studio', 'launch'), dir), path.join('01 Working', 'ABC001-serum-on-wet-stone'));
+  assert.equal(path.relative(ws.projectDir('abc-studio', 'launch'), dir), path.join('01_Working', 'ABC001-serum-on-wet-stone'));
   assert.equal(path.basename(layout.assetYaml(dir)), 'asset.yaml');
   const b = await gen.makeImage({ client: 'abc-studio', project: 'Launch', prompt: 'a cream jar' });
   assert.equal(b.deliverable, 'ABC002', 'a second new idea is a second asset');
@@ -84,7 +84,7 @@ test('client_new, concept_new and asset_new make folders once and reuse them', a
   assert.equal((await ops.concept_new.run({ client: 'abc-studio', project: 'Launch', name: 'sun ritual' })).concept, 'sun-ritual');
   const a = await ops.asset_new.run({ client: 'abc-studio', project: 'Launch', title: 'Terrace hero', concept: 'Sun Ritual', products: ['serum'] });
   assert.equal(a.code, 'ABC001');
-  assert.match(a.folder, /01 Working\/ABC001-terrace-hero$/);
+  assert.match(a.folder, /01_Working\/ABC001-terrace-hero$/);
   await assert.rejects(ops.asset_new.run({ client: 'abc-studio', project: 'Launch', title: 'again', code: 'ABC001' }), /already exists/);
   assert.equal(ws.listConcepts('abc-studio', 'launch').length, 1);
 });

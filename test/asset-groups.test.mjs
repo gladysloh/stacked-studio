@@ -59,12 +59,12 @@ test('new assets go into their numbered group folder; no group sits in the proje
   const base = ws.projectDir(slug, p);
   writeYamlAtomic(ws.layout.projectYaml(slug, p), { name: 'Spring', groups: ['Working', 'Approved', 'Other'] });
   const dir = ws.deliverableDir(slug, p, 'D01', { create: true, title: 'amber night serum and day cream duo with a very long name', group: 'Working' });
-  assert.equal(path.dirname(dir), path.join(base, '01 Working'));
+  assert.equal(path.dirname(dir), path.join(base, '01_Working'));
   assert.equal(path.basename(dir), 'D01-amber-night-serum-and-day-cream-duo-with');
   ws.deliverableDir(slug, p, 'D02', { create: true, title: 'gel' });
   ws.deliverableDir(slug, p, 'D03', { create: true, title: 'mist', group: 'Other' });
   assert.deepEqual(ws.listDeliverables(slug, p).map((d) => [d.code, d.group, d.rel]), [
-    ['D01', 'Working', `01 Working/${path.basename(dir)}`], ['D02', null, 'D02-gel'], ['D03', 'Other', '03 Other/D03-mist'],
+    ['D01', 'Working', `01_Working/${path.basename(dir)}`], ['D02', null, 'D02-gel'], ['D03', 'Other', '03_Other/D03-mist'],
   ]);
   const { projectPage } = await import('../core/projects.mjs');
   const page = projectPage(slug, p);
@@ -87,14 +87,14 @@ test('a group change moves the whole asset folder; flat assets get sorted; empty
   fs.writeFileSync(path.join(flat, '3d', 'scene', 'tex.png'), 'x');
   writeYamlAtomic(path.join(flat, 'asset.yaml'), { code: 'D01', group: 'Working' });
   let r = ws.sortIntoGroupFolders(slug, p);
-  assert.deepEqual(r.moved.map((m) => m.to), ['01 Working/D01-serum']);
-  assert.ok(fs.existsSync(path.join(base, '01 Working', 'D01-serum', '3d', 'scene', 'tex.png')));
-  // approved: moves to 02 Approved, and the empty 01 Working is removed
-  const f = path.join(base, '01 Working', 'D01-serum', 'asset.yaml');
+  assert.deepEqual(r.moved.map((m) => m.to), ['01_Working/D01-serum']);
+  assert.ok(fs.existsSync(path.join(base, '01_Working', 'D01-serum', '3d', 'scene', 'tex.png')));
+  // approved: moves to 02 Approved, and the empty 01_Working is removed
+  const f = path.join(base, '01_Working', 'D01-serum', 'asset.yaml');
   writeYamlAtomic(f, { ...readYaml(f), group: 'Approved' });
   r = ws.sortIntoGroupFolders(slug, p);
-  assert.deepEqual(r.moved.map((m) => m.to), ['02 Approved/D01-serum']);
-  assert.ok(!fs.existsSync(path.join(base, '01 Working')));
+  assert.deepEqual(r.moved.map((m) => m.to), ['02_Approved/D01-serum']);
+  assert.ok(!fs.existsSync(path.join(base, '01_Working')));
   assert.deepEqual(ws.sortIntoGroupFolders(slug, p).moved, []);
 });
 

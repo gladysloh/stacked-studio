@@ -4,7 +4,7 @@ import { StudioError } from './errors.mjs';
 import { readYaml, slugify, writeFileAtomic, writeYamlAtomic } from './fsutil.mjs';
 import { paths } from './paths.mjs';
 import { ClientSchema, ProjectSchema, writeMeta } from './schemas.mjs';
-import { CLIENT_DIRS, CODE_PREFIX, DIRS, FILES, GROUP_FOLDER, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, assetCode, clientDir, codeOf, groupFolder, groupLabel, layout, prefixFromName, projectDir, sameCode } from './layout.mjs';
+import { CLIENT_DIRS, CODE_PREFIX, DIRS, FILES, GROUP_FOLDER, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, assetCode, clientDir, codeOf, groupFolder, groupLabel, layout, prefixFromName, projectDir, sameCode, sameGroup } from './layout.mjs';
 
 // The one place that creates client, project and asset folders (docs/architecture.md). Paths come from layout.mjs.
 export { CLIENT_DIRS, DIRS, FILES, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, clientDir, codeOf, groupLabel, layout, projectDir };
@@ -106,8 +106,8 @@ export function allProjects() {
 
 
 /**
- * Deliverables are sorted into numbered group folders inside the project ("01 Working", "02 Approved",
- * "03 Other"), so the deck's grouping shows in Finder. The `group` field in deliverable.yaml is the
+ * Deliverables are sorted into numbered group folders inside the project ("01_Working", "02_Approved",
+ * "03_Other"), so the deck's grouping shows in Finder. The `group` field in deliverable.yaml is the
  * record; the folder follows it (sortIntoGroupFolders, run by organise). Numbers follow project.yaml
  * `groups`. An asset with no `group` field stays where it is (its folder, if any, is its group).
  *
@@ -146,14 +146,14 @@ export function deliverableSlug(title) {
   return (cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : s.slice(0, 40)).replace(/-+$/, '');
 }
 
-/** The numbered folder name for a group in a project: an existing one with that label, else "NN <group>" by project.yaml `groups`. */
+/** The numbered folder name for a group in a project: an existing one with that label (older ones keep their name until `studio migrate`), else "NN_<group>" by project.yaml `groups`. */
 export function groupFolderName(client, project, group) {
   const base = projectDir(client, project);
   const existing = fs.existsSync(base) ? fs.readdirSync(base).filter((n) => isGroupFolder(path.join(base, n))) : [];
-  const hit = existing.find((n) => groupLabel(n).toLowerCase() === String(group).toLowerCase());
+  const hit = existing.find((n) => sameGroup(groupLabel(n), group));
   if (hit) return hit;
   const order = readYaml(layout.projectYaml(client, project), {})?.groups ?? [];
-  const i = order.findIndex((g) => String(g).toLowerCase() === String(group).toLowerCase());
+  const i = order.findIndex((g) => sameGroup(g, group));
   const used = new Set(existing.map((n) => Number(n.slice(0, 2))));
   let n = i >= 0 ? i + 1 : Math.max(order.length, ...used, 0) + 1;
   while (i < 0 && used.has(n)) n++;

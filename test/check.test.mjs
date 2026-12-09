@@ -33,7 +33,7 @@ test('one home per image: an asset keeps its own reference, a shared one lives i
   writeYamlAtomic(ws.layout.references(c), { items: [{ sha: lib.sha, subject: 'texture', take: 'sand' }, { sha: own.sha, subject: 'texture', take: 'dup' }] });
 
   const where = (sha) => [...desiredTree(c)].filter(([, s]) => s === sha).map(([k]) => k);
-  assert.deepEqual(where(own.sha), ['projects/launch/01 Working/ABC001-one/references/reference-01.png']);
+  assert.deepEqual(where(own.sha), ['projects/launch/01_Working/ABC001-one/references/reference-01.png']);
   assert.deepEqual(where(shared.sha), ['projects/launch/references/sun/mood-01.png']);
   assert.equal(where(lib.sha).length, 1);
   assert.match(where(lib.sha)[0], /^library\/references\/texture\//);
@@ -77,7 +77,7 @@ test('the folder check finds what is out of place, and --fix only touches safe t
   assert.equal(f.fixed.junk_removed, 1);
   assert.equal(fs.existsSync(path.join(a, 'scene.blend1')), false);
   assert.equal(fs.existsSync(path.join(ws.layout.assetVersions(a, 'new'), 'retouch.jpg')), true, 'hand file left alone');
-  assert.match(ws.deliverableDir(c, p, 'ABC002'), /02 Approved/);
+  assert.match(ws.deliverableDir(c, p, 'ABC002'), /02_Approved/);
   const after = checkClient(c).problems.map((x) => x.check);
   assert.ok(!after.includes('junk') && !after.includes('group'));
 });

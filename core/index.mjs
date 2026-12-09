@@ -122,7 +122,7 @@ function chunksFor(file, client) {
     for (const c of readJsonl(file)) add({ kind: 'deck_comment', status: 'unverified', title: `${c.author ?? 'Comment'}${c.slide ? ` · slide ${c.slide}` : ''}${c.resolved ? ' (resolved)' : ''}`, body: [c.quote && `“${c.quote}”`, c.body].filter(Boolean).join('\n'), tags: [rel[1], c.asset_code].filter(Boolean).join(' ') });
   } else if (project && (name === FILES.brief || rel.includes(DIRS.concepts)) && name.endsWith('.md')) {
     // projects/<p>/brief.md, projects/<p>/<CODE-name>/brief.md, …/concepts/<c>.md
-    // (older projects: one group folder deeper, e.g. projects/<p>/01 Working/<CODE-name>/brief.md)
+    // (assets in group folders sit one level deeper, e.g. projects/<p>/01_Working/<CODE-name>/brief.md)
     const sub = rel[2] && isGroupFolder(path.join(clientDir(client), ...rel.slice(0, 3))) ? 3 : 2;
     const inDeliverable = rel.length >= sub + 2 && !rel[sub].startsWith('_') && rel[sub] !== DIRS.concepts;
     const code = inDeliverable ? readYaml(layout.assetYaml(path.join(clientDir(client), ...rel.slice(0, sub + 1))), {})?.code ?? codeOf(rel[sub]) : null;

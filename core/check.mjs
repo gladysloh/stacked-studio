@@ -92,6 +92,7 @@ export function checkClient(client, { fix = false } = {}) {
       if (n.startsWith('.')) continue;
       const st = fs.statSync(f);
       if (st.isFile() && !PROJECT_FILES.has(n) && !JUNK(n)) add('loose', f, 'Loose file in the project folder', 'Move it into an asset (its work/ folder), a concept, or the inbox');
+      if (st.isDirectory() && isGroupFolder(f) && /\s/.test(n)) add('name', f, 'Group folder name has a space', `studio migrate ${client} renames it to ${n.replace(/\s+/, '_').replace(/\s+/g, '-')}`);
       if (st.isDirectory() && isGroupFolder(f)) for (const m of fs.readdirSync(f)) if (!m.startsWith('.') && fs.statSync(path.join(f, m)).isFile()) add('loose', path.join(f, m), 'Loose file in a group folder', 'Move it into an asset’s work/ folder');
       if (st.isDirectory() && !PROJECT_RESERVED.has(n) && !n.startsWith('_') && !isGroupFolder(f) && !fs.existsSync(layout.assetYaml(f))) add('loose', f, 'Folder that is not an asset (no asset.yaml)', 'asset_new for it, or move it into an asset’s work/ folder');
     }

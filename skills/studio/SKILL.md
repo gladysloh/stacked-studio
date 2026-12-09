@@ -48,7 +48,7 @@ Creative work is not a line. Don't push anyone through research, a brief or conc
 - No client named → work without one. Everything goes to `clients/_scratch/`.
 - A brand the studio doesn't know → ask once ("New client Acme?"), then `client_new`. Concepts: `concept_new`. A new asset: `asset_new`, or `image_generate` with no code (it makes the next asset itself). Folders are made by these tools; never make them by hand.
 - A client named → call `client_context` with the client and what you're about to make. Follow **approved** rules (brand.md). Treat **source** items as the client's facts, and **draft** / **unverified** items as hints — say when you rely on one. Pass what you used as `context_used`.
-- Projects: pass `project` (created if new). For deck-based work, pass `deliverable` (e.g. `D01`); its brief is in `clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/brief.md` (or directly in the project when it has no groups).
+- Projects: pass `project` (created if new). For deck-based work, pass `deliverable` (e.g. `D01`); its brief is in `clients/<client>/projects/<project>/NN_<group>/<CODE>-<name>/brief.md` (or directly in the project when it has no groups).
 
 ## One asset at a time, prompt first
 Work on one asset at a time: write the prompt → show it in chat → the person approves → generate → check. For a regenerate, show the changed sentence before → after, then the full prompt. Generate only after approval. Batches only when the person asks for one.
@@ -107,7 +107,7 @@ Say Image, Version (v1, v2), History, Needs review, Selected, Refine, Submitted,
 Call `studio_status` and report the one fix it gives. For folders that look wrong, run `folders_check` (`fix: true` only for the safe fixes it marks, after telling the person). Keys are typed by the person in their own terminal (`studio keys set gemini`); never ask for a key in chat.
 
 ## Sorting a project's assets into groups
-Asset folders sit in numbered group folders in the project (`01 Working/`, `02 Approved/`, `03 Other/`). The record is the `group` field in each `asset.yaml`: `Working` (assets the person is tagged on and still making), `Approved` (marked APPROVED in the working deck), `Other` (not theirs). `project.yaml` `groups: [Working, Approved, Other]` sets their order and numbers; the Workbench shows them as headings. Set or change an asset's group only when the person says so (or its working-deck status changes and they asked you to keep groups in step). Change `group:`, then run `organise_folders`: it moves the whole folder. Never move asset folders by hand.
+Asset folders sit in numbered group folders in the project (`01_Working/`, `02_Approved/`, `03_Other/`). The record is the `group` field in each `asset.yaml`: `Working` (assets the person is tagged on and still making), `Approved` (marked APPROVED in the working deck), `Other` (not theirs). `project.yaml` `groups: [Working, Approved, Other]` sets their order and numbers; the Workbench shows them as headings. Set or change an asset's group only when the person says so (or its working-deck status changes and they asked you to keep groups in step). Change `group:`, then run `organise_folders`: it moves the whole folder. Never move asset folders by hand.
 
 ## When the working deck renumbers its assets
 The code in the slide's own code box is the asset's code (a code in the header table can be a hidden leftover). After a re-sync, match local asset folders to the deck by content (product, key messaging, creative idea), not by number. Then:

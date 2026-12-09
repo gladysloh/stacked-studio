@@ -10,6 +10,11 @@ import { layout, SCRATCH } from './workspace.mjs';
 
 const dir = (client) => layout.products(client);
 
+/** A product's images in their stored order (readable names follow it); the AI input (product.yaml `input: <sha>`, picked by the person) is marked. */
+function inputFirst(p) {
+  return (p.cutouts ?? []).map((c) => ({ ...c, file: mediaPath(c.sha), ...(p.input && c.sha === p.input ? { input: true } : {}) }));
+}
+
 export function listProducts(client) {
   if (client === SCRATCH || !fs.existsSync(dir(client))) return [];
   // Products and sets (duos, line-ups: kind: set, includes: [...]) both in products/<slug>/. Clients not yet
@@ -18,7 +23,7 @@ export function listProducts(client) {
     fs.existsSync(base)
       ? fs.readdirSync(base).filter((n) => !n.startsWith('_') && fs.existsSync(layout.productYaml(path.join(base, n)))).sort().map((slug) => {
           const p = readYaml(layout.productYaml(path.join(base, slug)), {});
-          return { slug, name: p.name ?? slug, kind: p.kind ?? (inGroups || p.includes ? 'set' : 'product'), group: inGroups || p.kind === 'set' || Boolean(p.includes), inGroups, includes: p.includes ?? null, label_text: p.label_text ?? null, shape: p.shape ?? null, size: p.size ?? null, notes: p.notes ?? null, cutouts: (p.cutouts ?? []).map((c) => ({ ...c, file: mediaPath(c.sha) })) };
+          return { slug, name: p.name ?? slug, kind: p.kind ?? (inGroups || p.includes ? 'set' : 'product'), group: inGroups || p.kind === 'set' || Boolean(p.includes), inGroups, input: p.input ?? null, includes: p.includes ?? null, label_text: p.label_text ?? null, shape: p.shape ?? null, size: p.size ?? null, notes: p.notes ?? null, cutouts: inputFirst(p) };
         })
       : [];
   return [...at(dir(client), false), ...at(layout.productGroups(client), true)];

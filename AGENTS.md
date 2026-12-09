@@ -61,7 +61,7 @@ The layout and what each folder is for: `docs/client-folders.md`. The rules behi
 ```
 clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/<product or set>/{product.yaml, photos/, cutouts/, 3d/}, library/{references, past-work, moodboards}, decks/, inbox/
 clients/<client>/projects/<project>/project.yaml, brief.md, concepts/<concept>/{concept.yaml, references/} (deck sections are concepts), directions/, looks/, progress/, _archive/, _records/
-clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/asset.yaml, brief.md, direction.yaml, references/, versions/, final/, 3d/, work/
+clients/<client>/projects/<project>/NN_<group>/<CODE>-<name>/asset.yaml, brief.md, direction.yaml, references/, versions/, final/, 3d/, work/
 ```
 
 - **The tools make every folder.** `client_new` (ask once first), `concept_new`, `asset_new`, or `image_generate` with no code (it makes the next asset). Never make client, project, concept or asset folders by hand, and don't move asset folders: change `group:` in the asset's record and `organise_folders` moves the folder.

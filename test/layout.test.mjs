@@ -80,7 +80,7 @@ test('ensureAsset reuses an existing asset (any case) and makes new ones in thei
   const c = ws.ensureClient('Acme');
   const p = ws.ensureProject(c, 'Launch');
   const dir = ws.ensureAsset(c, p, 'ABC001', { title: 'Serum on stone', group: 'Working' });
-  assert.equal(path.relative(ws.projectDir(c, p), dir), path.join('01 Working', 'ABC001-serum-on-stone'));
+  assert.equal(path.relative(ws.projectDir(c, p), dir), path.join('01_Working', 'ABC001-serum-on-stone'));
   assert.equal(ws.ensureAsset(c, p, 'abc001', { title: 'other' }), dir);
   assert.equal(fs.existsSync(layout.assetYaml(dir)), true);
 });

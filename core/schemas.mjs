@@ -69,6 +69,7 @@ export const ProductSchema = z
     label_text: z.union([z.string(), z.array(z.string())]).optional(),
     shape: z.string().optional(),
     kind: z.enum(['product', 'set']).optional(),
+    input: z.string().regex(/^[0-9a-f]{64}$/).optional(),
     includes: z.array(z.string()).optional(),
     cutouts: z.array(z.object({ sha: z.string() }).passthrough()).optional(),
   })

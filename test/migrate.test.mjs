@@ -73,3 +73,24 @@ test('migrate: dry run changes nothing; apply backs up, then ids, concepts, work
   const again = migrateClient(c);
   assert.deepEqual([again.summary.refs_to_ids, again.summary.experiments_to_work, again.summary.hand_files_to_work], [0, 0, 0]);
 });
+
+test('migrate renames group folders with spaces ("01 Working" → "01_Working"); new ones never have spaces', async () => {
+  const ws = await import('../core/workspace.mjs');
+  const { migrateClient } = await import('../core/migrate.mjs');
+  const { checkClient } = await import('../core/check.mjs');
+  const c = ws.ensureClient('Abc Studio');
+  const p = ws.ensureProject(c, 'Launch');
+  const a = ws.ensureAsset(c, p, 'ABC001', { title: 'one', group: 'Working' });
+  assert.equal(path.basename(path.dirname(a)), '01_Working');
+  const old = path.join(ws.projectDir(c, p), '02 Approved');
+  fs.mkdirSync(path.join(old, 'ABC002-two', '3d'), { recursive: true });
+  fs.writeFileSync(path.join(old, 'ABC002-two', 'deliverable.yaml'), 'code: ABC002\ngroup: Approved\n');
+  fs.writeFileSync(path.join(old, 'ABC002-two', '3d', 'tex.png'), 'x');
+  assert.ok(checkClient(c).problems.some((x) => x.problem === 'Group folder name has a space'));
+  assert.equal(migrateClient(c).summary.group_folders_renamed, 1);
+  assert.ok(fs.existsSync(old), 'dry run changes nothing');
+  migrateClient(c, { apply: true });
+  assert.ok(!fs.existsSync(old));
+  assert.ok(fs.existsSync(path.join(ws.projectDir(c, p), '02_Approved', 'ABC002-two', '3d', 'tex.png')));
+  assert.equal(ws.deliverableDir(c, p, 'ABC002'), path.join(ws.projectDir(c, p), '02_Approved', 'ABC002-two'));
+});

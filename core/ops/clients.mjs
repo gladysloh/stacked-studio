@@ -136,7 +136,7 @@ export default {
 
   product_list: {
     title: 'Products',
-    description: "A client's products: exact name, label text and the photos/cutouts to pass as `product` inputs (by sha). Use before any product shot.",
+    description: "A client's products: exact name, label text and the photos/cutouts to pass as `product` inputs (by sha). A product's chosen AI input (the product's `input` sha; that image is marked `input: true`) is the one to pass, unless the person asks for another. Use before any product shot.",
     input: { client: z.string() },
     run: async ({ client }) => {
       const { listProducts } = await import('../products.mjs');

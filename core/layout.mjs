@@ -246,15 +246,17 @@ export const cache = {
 export const sameCode = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
 /** The code part of an asset folder name ("ABC001-hero-serum" → "ABC001"). */
 export const codeOf = (folder) => String(folder).match(/^([A-Za-z0-9]+)/)?.[1] ?? folder;
-/** A group folder: two digits, then a space, "_" or "-" ("01 Working"). */
+/** A group folder: two digits, then "_" ("01_Working"); older folders have a space or "-" ("01 Working"). */
 export const GROUP_FOLDER = /^\d{2}[ _-]/;
-/** "01 Working" → "Working". */
-export const groupLabel = (folder) => String(folder).replace(/^\d{2}[ _-]+/, '').trim() || String(folder);
+/** "01_Working" (or "01 Working") → "Working"; "03_Not-Ours" → "Not Ours". */
+export const groupLabel = (folder) => String(folder).replace(/^\d{2}[ _-]+/, '').replace(/-/g, ' ').trim() || String(folder);
+/** Group names compared without case, spaces, "_" or "-". */
+export const sameGroup = (a, b) => String(a).toLowerCase().replace(/[\s_-]+/g, '') === String(b).toLowerCase().replace(/[\s_-]+/g, '');
 /** A code prefix: 1–6 capital letters. */
 export const CODE_PREFIX = /^[A-Z]{1,6}$/;
 /** "Acme Beauty" → "ACM" (letters only): the default prefix for a client's asset codes. */
 export const prefixFromName = (name) => (String(name ?? '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'A');
 /** "ABC", 7 → "ABC007". */
 export const assetCode = (prefix, n) => `${prefix}${String(n).padStart(3, '0')}`;
-/** "Working", 1 → "01 Working". */
-export const groupFolder = (n, group) => `${String(n).padStart(2, '0')} ${group}`;
+/** "Working", 1 → "01_Working". No spaces in folder names: spaces inside a group name become "-". */
+export const groupFolder = (n, group) => `${String(n).padStart(2, '0')}_${String(group).trim().replace(/\s+/g, '-')}`;
