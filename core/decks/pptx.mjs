@@ -333,7 +333,7 @@ export function importPptx(client, file, { project, force = false } = {}) {
   // Write deliverables: replace earlier deck-file entries, keep everything else.
   for (const [code, w] of add) {
     const d = dels.get(code.toUpperCase());
-    const yfile = path.join(d.dir, 'deliverable.yaml');
+    const yfile = layout.assetYaml(d.dir);
     const meta = readYaml(yfile, {}) ?? {};
     const keep = (meta.files ?? []).filter((f) => f.source !== 'deck-file' && !w.files.some((n) => n.sha === f.sha && n.role === f.role));
     meta.code ??= d.code;
@@ -342,7 +342,7 @@ export function importPptx(client, file, { project, force = false } = {}) {
     writeYamlAtomic(yfile, meta);
     counts.deliverables.add(code);
     // Brief: add the slide's creative text where the brief doesn't have it yet.
-    const bfile = path.join(d.dir, 'brief.md');
+    const bfile = layout.assetBrief(d.dir);
     let brief = fs.existsSync(bfile) ? fs.readFileSync(bfile, 'utf8') : `# ${d.code}\n`;
     const a = w.slides[0];
     const addSection = (name, text) => {
@@ -378,9 +378,9 @@ export function importPptx(client, file, { project, force = false } = {}) {
   writeYamlAtomic(rfile, refs);
   // Note on the deck which download the images came from.
   if (match?.slides_id) {
-    const deckDir = fs.existsSync(layout.decks(client)) ? fs.readdirSync(layout.decks(client)).find((n) => readYaml(path.join(layout.decks(client), n, 'deck.yaml'), {})?.slides_id === match.slides_id) : null;
+    const deckDir = fs.existsSync(layout.decks(client)) ? fs.readdirSync(layout.decks(client)).find((n) => readYaml(layout.deckYaml(layout.deck(client, n)), {})?.slides_id === match.slides_id) : null;
     if (deckDir) {
-      const y = path.join(layout.decks(client), deckDir, 'deck.yaml');
+      const y = layout.deckYaml(layout.deck(client, deckDir));
       writeYamlAtomic(y, { ...readYaml(y, {}), images_from: { file: path.basename(file), imported: new Date().toISOString(), slides: slides.length } });
     }
   }

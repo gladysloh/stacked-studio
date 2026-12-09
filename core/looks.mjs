@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readYaml } from './fsutil.mjs';
-import { projectDir } from './workspace.mjs';
+import { DIRS, layout } from './layout.mjs';
 
 // Project looks: projects/<p>/looks/<name>.yaml pins shared colours (sky, sea, background…) for a
 // group of assets listed in applies_to, so they come out consistent. Used in prompts (generate) and
@@ -16,26 +16,29 @@ import { projectDir } from './workspace.mjs';
 // One generic colour and a short description per element keeps it simple and consistent. An element
 // can be limited to some assets with `only: [codes]` (e.g. sand only where the scene has a beach).
 
+/** A look's file as shown to people: looks/<name>.yaml (relative to the project). */
+const lookFile = (n) => [DIRS.looks, n].join('/');
+
 const PARTS = ['sky', 'sea', 'sand', 'rocks', 'background', 'surface', 'water'];
 
 /** Every look in the project, with its file: [{ ...look, file: 'looks/<name>.yaml' }]. */
 export function listLooks(client, project) {
-  const dir = path.join(projectDir(client, project), 'looks');
+  const dir = layout.looks(client, project);
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
     .filter((x) => x.endsWith('.yaml'))
     .sort()
-    .map((n) => ({ ...readYaml(path.join(dir, n), {}), file: `looks/${n}` }))
+    .map((n) => ({ ...readYaml(path.join(dir, n), {}), file: lookFile(n) }))
     .filter((l) => l.name);
 }
 
 export function lookForCode(client, project, code) {
-  const dir = path.join(projectDir(client, project), 'looks');
+  const dir = layout.looks(client, project);
   if (!code || !fs.existsSync(dir)) return null;
   for (const n of fs.readdirSync(dir).filter((x) => x.endsWith('.yaml')).sort()) {
     const l = readYaml(path.join(dir, n), null);
-    if (l?.applies_to?.some((c) => String(c).toLowerCase() === String(code).toLowerCase())) return { ...l, file: `looks/${n}` };
+    if (l?.applies_to?.some((c) => String(c).toLowerCase() === String(code).toLowerCase())) return { ...l, file: lookFile(n) };
   }
   return null;
 }

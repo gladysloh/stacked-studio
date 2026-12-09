@@ -1,9 +1,8 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import YAML from 'yaml';
 import { author } from './config.mjs';
 import { StudioError } from './errors.mjs';
-import { deliverableDir } from './workspace.mjs';
+import { deliverableDir, layout } from './workspace.mjs';
 
 // "Changes requested" for an asset: deliverable.yaml review_notes, one entry per requested change
 //   { date: YYYY-MM-DD, change, from, done?, source? }
@@ -13,7 +12,7 @@ import { deliverableDir } from './workspace.mjs';
 function fileFor(client, project, code) {
   const dir = deliverableDir(client, project, code);
   if (!dir) throw new StudioError(`There's no deliverable ${code} in ${project}.`);
-  return path.join(dir, 'deliverable.yaml');
+  return layout.assetYaml(dir);
 }
 
 export function listNotes(client, project, code) {

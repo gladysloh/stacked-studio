@@ -1,14 +1,13 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { readYaml, slugify, writeYamlAtomic } from './fsutil.mjs';
-import { layout, listDeliverables, projectDir } from './workspace.mjs';
+import { layout, listDeliverables } from './workspace.mjs';
 
 // Sections: a deck groups deliverables under a title ("HERO SERIES") with shared mood and overview
 // slides. Those images belong to the section, not to each deliverable, so they're stored once in
 // projects/<p>/sections.yaml and shown with every deliverable in the section. Readable copies go in
 // projects/<p>/references/<section>/.
 
-const file = (client, project) => path.join(projectDir(client, project), 'sections.yaml');
+const file = (client, project) => layout.sections(client, project);
 
 export function readSections(client, project) {
   return readYaml(file(client, project), {})?.sections ?? [];
@@ -44,7 +43,7 @@ export function saveSections(client, project, images, source) {
   // Each deliverable records its section.
   for (const d of listDeliverables(client, project)) {
     const sec = sections.find((s) => s.codes.includes(d.code));
-    const y = path.join(d.dir, 'deliverable.yaml');
+    const y = layout.assetYaml(d.dir);
     const meta = readYaml(y, {}) ?? {};
     if ((meta.section ?? null) === (sec?.name ?? null)) continue;
     if (sec) meta.section = sec.name;
@@ -56,7 +55,7 @@ export function saveSections(client, project, images, source) {
 
 /** Deck slide titles from decks/<deck>/slides.md: slide number → title. */
 function slideTitles(client, deckSlug) {
-  const f = deckSlug ? path.join(layout.decks(client), deckSlug, 'slides.md') : null;
+  const f = deckSlug ? layout.deckSlides(layout.deck(client, deckSlug)) : null;
   if (!f || !fs.existsSync(f)) return new Map();
   return new Map([...fs.readFileSync(f, 'utf8').matchAll(/^## Slide (\d+)(?: — (.*))?$/gm)].map((m) => [Number(m[1]), (m[2] ?? '').trim()]));
 }
@@ -70,7 +69,7 @@ export function consolidateSections(client, project) {
   const dels = listDeliverables(client, project);
   const shared = new Map();
   for (const d of dels) {
-    const meta = readYaml(path.join(d.dir, 'deliverable.yaml'), {}) ?? {};
+    const meta = readYaml(layout.assetYaml(d.dir), {}) ?? {};
     for (const f of meta.files ?? []) {
       if (!['mood', 'overview'].includes(f.role) || f.source === 'upload') continue;
       const key = `${f.sha}|${f.role}`;
@@ -87,7 +86,7 @@ export function consolidateSections(client, project) {
     groups.get(sig).push(e);
   }
   if (!groups.size) return { sections: 0, moved: 0 };
-  const deck = readYaml(path.join(projectDir(client, project), 'project.yaml'), {})?.deck;
+  const deck = readYaml(layout.projectYaml(client, project), {})?.deck;
   const titles = slideTitles(client, deck);
   const titleBefore = (n) => {
     for (let i = n; i > 0; i--) {
@@ -109,7 +108,7 @@ export function consolidateSections(client, project) {
   const movedKeys = new Set(images.map((x) => `${x.sha}|${x.role}`));
   let moved = 0;
   for (const d of dels) {
-    const y = path.join(d.dir, 'deliverable.yaml');
+    const y = layout.assetYaml(d.dir);
     const meta = readYaml(y, {}) ?? {};
     const before = (meta.files ?? []).length;
     meta.files = (meta.files ?? []).filter((f) => !movedKeys.has(`${f.sha}|${f.role}`) || f.source === 'upload');

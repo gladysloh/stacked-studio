@@ -3,9 +3,9 @@ import path from 'node:path';
 import YAML from 'yaml';
 import { author } from './config.mjs';
 import { StudioError } from './errors.mjs';
-import { readJsonl, readYaml, slugify } from './fsutil.mjs';
+import { readJsonl, readYaml, slugify, writeFileAtomic } from './fsutil.mjs';
 import { readSections } from './sections.mjs';
-import { deliverableDir, layout, listDeliverables, projectDir } from './workspace.mjs';
+import { deliverableDir, ensureDir, layout, listDeliverables } from './workspace.mjs';
 
 // Creative direction per asset, for deck work where the idea is already decided.
 //
@@ -29,11 +29,11 @@ const today = () => new Date().toISOString();
 function assetFile(client, project, code) {
   const dir = deliverableDir(client, project, code);
   if (!dir) throw new StudioError(`There's no deliverable ${code} in ${project}.`);
-  return path.join(dir, 'direction.yaml');
+  return layout.assetDirection(dir);
 }
 
-const groupsDir = (client, project) => path.join(projectDir(client, project), 'directions');
-const groupFile = (client, project, group) => path.join(groupsDir(client, project), `${slugify(group)}.yaml`);
+const groupsDir = (client, project) => layout.directions(client, project);
+const groupFile = (client, project, group) => layout.groupDirection(client, project, slugify(group));
 
 function load(file) {
   return fs.existsSync(file) ? YAML.parseDocument(fs.readFileSync(file, 'utf8')) : new YAML.Document({});
@@ -41,7 +41,7 @@ function load(file) {
 
 function deliverableMeta(client, project, code) {
   const dir = deliverableDir(client, project, code);
-  return dir ? readYaml(path.join(dir, 'deliverable.yaml'), {}) ?? {} : {};
+  return dir ? readYaml(layout.assetYaml(dir), {}) ?? {} : {};
 }
 
 /** The group an asset belongs to: its direction's `group`, else its deck section. */
@@ -151,7 +151,7 @@ export function saveDirection(client, project, code, patch = {}, { by, note } = 
     if (g) patch = { ...patch, group: g };
   }
   const changed = applyPatch(doc, patch, ASSET_FIELDS, { by, note });
-  if (changed.length) fs.writeFileSync(file, String(doc));
+  if (changed.length) writeFileAtomic(file, String(doc));
   return { changed, direction: effectiveDirection(client, project, code) };
 }
 
@@ -159,7 +159,7 @@ export function saveDirection(client, project, code, patch = {}, { by, note } = 
 export function saveGroupDirection(client, project, group, patch = {}, { by, note } = {}) {
   if (!group) throw new StudioError('Name the group (the deck section, e.g. "HERO SERIES").');
   const file = groupFile(client, project, group);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  ensureDir(groupsDir(client, project));
   const doc = load(file);
   if (!doc.get('name')) doc.set('name', group);
   if (!doc.get('codes') && !patch.codes) {
@@ -167,7 +167,7 @@ export function saveGroupDirection(client, project, group, patch = {}, { by, not
     if (codes.length) patch = { ...patch, codes };
   }
   const changed = applyPatch(doc, patch, GROUP_FIELDS, { by, note });
-  if (changed.length) fs.writeFileSync(file, String(doc));
+  if (changed.length) writeFileAtomic(file, String(doc));
   return { changed, group: readGroupDirection(client, project, group) };
 }
 
@@ -186,7 +186,7 @@ export function setDirectionStatus(client, project, { code, group, status = 'app
   const history = doc.get('history')?.toJSON?.() ?? [];
   history.push({ at: today(), by: by || author(), change: status === 'approved' ? 'Approved' : `Status → ${status}` });
   doc.set('history', history.slice(-30));
-  fs.writeFileSync(file, String(doc));
+  writeFileAtomic(file, String(doc));
   return code ? effectiveDirection(client, project, code) : readGroupDirection(client, project, group);
 }
 
@@ -205,9 +205,9 @@ function briefSections(file) {
 }
 
 function deckComments(client, project, code) {
-  const proj = readYaml(path.join(projectDir(client, project), 'project.yaml'), {}) ?? {};
+  const proj = readYaml(layout.projectYaml(client, project), {}) ?? {};
   if (!proj.deck) return [];
-  return readJsonl(path.join(layout.decks(client), proj.deck, 'comments.jsonl')).filter((c) => String(c.asset_code ?? '').toLowerCase() === String(code).toLowerCase());
+  return readJsonl(layout.deckComments(layout.deck(client, proj.deck))).filter((c) => String(c.asset_code ?? '').toLowerCase() === String(code).toLowerCase());
 }
 
 const REF_ROLES = new Set(['visual', 'lighting', 'reference', 'layout-guide', 'mood', 'overview']);
@@ -220,8 +220,8 @@ const REF_ROLES = new Set(['visual', 'lighting', 'reference', 'layout-guide', 'm
 export function seedDirection(client, project, code) {
   const dir = deliverableDir(client, project, code);
   if (!dir) throw new StudioError(`There's no deliverable ${code} in ${project}.`);
-  const meta = readYaml(path.join(dir, 'deliverable.yaml'), {}) ?? {};
-  const brief = briefSections(path.join(dir, 'brief.md'));
+  const meta = readYaml(layout.assetYaml(dir), {}) ?? {};
+  const brief = briefSections(layout.assetBrief(dir));
   const own = readDirection(client, project, code) ?? {};
   const edited = new Set(own.edited ?? []);
   const slide = (meta.slides ?? []).at(-1) ?? {};
@@ -317,7 +317,7 @@ export function directionOverview(client, project) {
   const groups = new Map();
   for (const g of listGroupDirections(client, project)) groups.set(g.name, { name: g.name, status: g.status ?? 'draft', rev: g.rev ?? 0, assets: [] });
   for (const d of listDeliverables(client, project)) {
-    const own = readYaml(path.join(d.dir, 'direction.yaml'), null);
+    const own = readYaml(layout.assetDirection(d.dir), null);
     const g = own?.group ?? groupOf(client, project, d.code) ?? '(no group)';
     if (!groups.has(g)) groups.set(g, { name: g, status: null, rev: 0, assets: [] });
     groups.get(g).assets.push({ code: d.code, status: own?.status ?? null, rev: own?.rev ?? 0, references: own?.references?.length ?? 0, concept: Boolean(own?.concept) });

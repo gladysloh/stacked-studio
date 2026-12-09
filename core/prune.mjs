@@ -4,7 +4,7 @@ import path from 'node:path';
 import { listGenerations, withReview } from './records.mjs';
 import { mediaPath } from './media.mjs';
 import { readYaml } from './fsutil.mjs';
-import { clientDir, listDeliverables } from './workspace.mjs';
+import { FILES, layout, listDeliverables } from './workspace.mjs';
 
 // Frees disk space by deleting the local copies of REJECTED versions, keeping them on Drive.
 // Safety rules:
@@ -22,14 +22,14 @@ function shasInUse(client, project) {
     for (const i of g.inputs ?? []) keep.add(i.sha);
     for (const o of withReview(g).outputs) if (o.status !== 'rejected') keep.add(o.sha);
   }
-  for (const d of listDeliverables(client, project)) for (const f of readYaml(path.join(d.dir, 'deliverable.yaml'), {})?.files ?? []) keep.add(f.sha);
-  const pdir = path.join(clientDir(client), 'products');
+  for (const d of listDeliverables(client, project)) for (const f of readYaml(layout.assetYaml(d.dir), {})?.files ?? []) keep.add(f.sha);
+  const pdir = layout.products(client);
   const walk = (dir) => {
     if (!fs.existsSync(dir)) return;
     for (const n of fs.readdirSync(dir)) {
       const f = path.join(dir, n);
       if (fs.statSync(f).isDirectory()) walk(f);
-      else if (n === 'product.yaml') for (const c of readYaml(f, {})?.cutouts ?? []) keep.add(c.sha), c.from && keep.add(c.from);
+      else if (n === FILES.product) for (const c of readYaml(f, {})?.cutouts ?? []) keep.add(c.sha), c.from && keep.add(c.from);
     }
   };
   walk(pdir);

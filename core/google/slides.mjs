@@ -12,6 +12,9 @@ import { fileId, gfetch, hosts } from './api.mjs';
 
 const CODE = /\b[A-Z]{2,4}\d{3}\b/;
 
+/** A deck's folder name: its title without a leading "[…]" tag, slugified. */
+export const deckSlug = (title) => slugify(String(title ?? '').replace(/^\[[^\]]*\]\s*/, ''));
+
 function textOf(elements = [], shapesOnly = null) {
   const out = [];
   const visit = (els) => {
@@ -56,15 +59,15 @@ export async function fetchComments(id) {
 
 /** Every deck linked in client.yaml (links.decks), for a re-sync without a link. */
 export function linkedDecks(client) {
-  return (readYaml(path.join(clientDir(client), 'client.yaml'), {})?.links?.decks ?? []).map((d) => (typeof d === 'string' ? d : d.slides_id ?? d.url)).filter(Boolean);
+  return (readYaml(layout.clientYaml(client), {})?.links?.decks ?? []).map((d) => (typeof d === 'string' ? d : d.slides_id ?? d.url)).filter(Boolean);
 }
 
 export async function importDeck(client, ref, { thumbnails = false } = {}) {
   const id = fileId(ref);
   const deck = await gfetch(`${hosts().slides}/presentations/${id}`);
   const meta = await gfetch(`${hosts().drive}/files/${id}?fields=id,name,modifiedTime,webViewLink,headRevisionId&supportsAllDrives=true`);
-  const slug = slugify((deck.title ?? meta.name ?? id).replace(/^\[[^\]]*\]\s*/, ''));
-  const dir = path.join(layout.decks(client), slug);
+  const slug = deckSlug(deck.title ?? meta.name ?? id);
+  const dir = layout.deck(client, slug);
 
   const slides = (deck.slides ?? []).map((s, i) => {
     const shapeText = [];
@@ -91,7 +94,7 @@ export async function importDeck(client, ref, { thumbnails = false } = {}) {
 
   const raw = await fetchComments(id);
   // Comments imported from the earlier studio app keep Google's id in source_id.
-  const previous = new Map(readJsonl(path.join(dir, 'comments.jsonl')).map((c) => [c.source_id ?? c.id, c]));
+  const previous = new Map(readJsonl(layout.deckComments(dir)).map((c) => [c.source_id ?? c.id, c]));
   const byPage = new Map(slides.map((s) => [s.page_id, s]));
   const comments = raw.map((c) => {
     const text = `${c.quotedFileContent?.value ?? ''} ${c.content ?? ''}`;
@@ -110,8 +113,8 @@ export async function importDeck(client, ref, { thumbnails = false } = {}) {
     };
   });
 
-  const existing = readYaml(path.join(dir, 'deck.yaml'), {}) ?? {};
-  writeYamlAtomic(path.join(dir, 'deck.yaml'), {
+  const existing = readYaml(layout.deckYaml(dir), {}) ?? {};
+  writeYamlAtomic(layout.deckYaml(dir), {
     ...existing,
     title: deck.title ?? meta.name,
     source: 'google_slides',
@@ -123,11 +126,11 @@ export async function importDeck(client, ref, { thumbnails = false } = {}) {
     slide_count: slides.length,
     slides: slides.map(({ n, page_id, code, thumbnail }) => ({ n, page_id, ...(code ? { code } : {}), ...(thumbnail ? { thumbnail } : {}) })),
   });
-  writeFileAtomic(path.join(dir, 'slides.md'), `# ${deck.title ?? meta.name}\n\n` + slides.map((s) => `## Slide ${s.n}${s.title ? ` — ${s.title.split('\n')[0]}` : ''}\n\n${s.body}${s.notes ? `\n\nSpeaker notes: ${s.notes}` : ''}\n`).join('\n'));
-  writeFileAtomic(path.join(dir, 'comments.jsonl'), comments.map((c) => JSON.stringify(c)).join('\n') + (comments.length ? '\n' : ''));
+  writeFileAtomic(layout.deckSlides(dir), `# ${deck.title ?? meta.name}\n\n` + slides.map((s) => `## Slide ${s.n}${s.title ? ` — ${s.title.split('\n')[0]}` : ''}\n\n${s.body}${s.notes ? `\n\nSpeaker notes: ${s.notes}` : ''}\n`).join('\n'));
+  writeFileAtomic(layout.deckComments(dir), comments.map((c) => JSON.stringify(c)).join('\n') + (comments.length ? '\n' : ''));
 
   // Remember the deck in client.yaml so `deck import <client>` re-syncs it later.
-  const cfgFile = path.join(clientDir(client), 'client.yaml');
+  const cfgFile = layout.clientYaml(client);
   const cfg = readYaml(cfgFile, {}) ?? {};
   const decks = cfg.links?.decks ?? [];
   if (!decks.some((d) => (typeof d === 'string' ? d.includes(id) : d.slides_id === id || String(d.url ?? '').includes(id)))) {
@@ -150,13 +153,13 @@ export async function importDeck(client, ref, { thumbnails = false } = {}) {
 export async function pullDeckVisuals(client, project, codes) {
   const { listDeliverables, deliverableDir } = await import('../workspace.mjs');
   const { writeYamlAtomic } = await import('../fsutil.mjs');
-  const cfg = readYaml(path.join(clientDir(client), 'client.yaml'), {}) ?? {};
+  const cfg = readYaml(layout.clientYaml(client), {}) ?? {};
   const working = (cfg.links?.decks ?? []).find((d) => typeof d === 'object' && d.working) ?? (cfg.links?.decks ?? [])[0];
   if (!working) throw new StudioError(`${client} has no working deck linked.`);
   const id = fileId(typeof working === 'string' ? working : working.slides_id ?? working.url);
   const deck = await gfetch(`${hosts().slides}/presentations/${id}`);
-  const dir = path.join(layout.decks(client), slugify((deck.title ?? '').replace(/^\[[^\]]*\]\s*/, '')));
-  const meta = readYaml(path.join(dir, 'deck.yaml'), {}) ?? {};
+  const dir = layout.deck(client, deckSlug(deck.title ?? ''));
+  const meta = readYaml(layout.deckYaml(dir), {}) ?? {};
   const out = [];
   const want = new Set(codes.map((c) => c.toUpperCase()));
   const known = new Set(listDeliverables(client, project).map((d) => d.code.toUpperCase()));
@@ -211,7 +214,7 @@ export async function pullDeckVisuals(client, project, codes) {
       mime = 'image/png';
       m = { sha: c.files[0].sha, width: c.width, height: c.height };
     }
-    const file = path.join(deliverableDir(client, project, code), 'deliverable.yaml');
+    const file = layout.assetYaml(deliverableDir(client, project, code));
     const d = readYaml(file, {}) ?? {};
     d.files ??= [];
     const entry = { sha: m.sha, mime, width: m.width ?? null, height: m.height ?? null, role: 'visual', name: `Working deck · slide ${n}`, source: 'working-deck', slide: n, ...(inside.length ? { mockup: true } : {}), pulled: new Date().toISOString() };

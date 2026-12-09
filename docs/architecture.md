@@ -186,7 +186,7 @@ clients/<client>/projects/<project>/
 
 Each phase is approved before it starts.
 
-1. **Foundation.**
+1. **Foundation.** *(done: `core/layout.mjs`, `core/schemas.mjs`, creation functions in `core/workspace.mjs`, enforced by `test/layout.test.mjs`)*
    - `core/layout.mjs`, the creation functions, the schemas, and the path-literal test.
    - Every writer moved onto them: organise, inbox, products, directions, records, batches, sections, deck import, review deck, Drive, the 3D Studio and stage apps.
 2. **Identity.**

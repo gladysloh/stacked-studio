@@ -30,10 +30,9 @@ const { buildPptx } = await import('../core/decks/pptx-write.mjs');
 
 const client = ws.createClient('Sample Brand');
 const project = ws.ensureProject(client, 'Summer Launch');
-const projDir = path.join(process.env.STACKED_WORKSPACE, 'clients', client, 'projects', project);
 const deliv = (code, title, meta) => {
   const dir = ws.deliverableDir(client, project, code, { title, create: true });
-  const f = path.join(dir, 'deliverable.yaml');
+  const f = ws.layout.assetYaml(dir);
   fsu.writeYamlAtomic(f, { ...(fsu.readYaml(f, {}) ?? {}), code, section: 'Summer series', ...meta });
   return f;
 };
@@ -81,8 +80,7 @@ deliv('SB002', 'Rock scene', {
 });
 
 // A project look: the chosen scene slide for the whole group, with colour swatches.
-fs.mkdirSync(path.join(projDir, 'looks'), { recursive: true });
-fsu.writeYamlAtomic(path.join(projDir, 'looks', 'beach.yaml'), {
+fsu.writeYamlAtomic(path.join(ws.ensureDir(ws.layout.looks(client, project)), 'beach.yaml'), {
   name: 'Beach',
   applies_to: ['SB001', 'SB002'],
   scene_name: 'Warm limestone cove',
@@ -98,7 +96,7 @@ fsu.writeYamlAtomic(path.join(projDir, 'looks', 'beach.yaml'), {
 
 // Test images are hidden from decks by default; these stand in for real ones.
 for (const g of listGenerations({ client, project })) {
-  const f = path.join(projDir, '_records', 'generations', `${g.id}.yaml`);
+  const f = ws.layout.generation(client, project, g.id);
   fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
 }
 

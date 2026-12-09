@@ -9,7 +9,7 @@ import { requireGeneration } from './records.mjs';
 // the safe box (where product, logo and copy must stay), the layout archetype, and the cheapest way
 // to get there: use as is, crop, recompose with the image model, or lay out in Figma.
 
-const REF = path.join(repoRoot, 'skills', 'format-adaptation', 'references');
+const REF = path.join(repoRoot, 'skills', 'format-adaptation', 'references'); // layout-ok: a skill's own folder in the repo, not client data
 const load = (f) => JSON.parse(fs.readFileSync(path.join(REF, f), 'utf8'));
 
 const ratio = (a) => {

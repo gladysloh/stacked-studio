@@ -9,7 +9,7 @@ import { listLooks, lookForCode, lookSwatches } from '../looks.mjs';
 import { readSections } from '../sections.mjs';
 import { buildPptx, emu } from './pptx-write.mjs';
 import { listGenerations, withReview } from '../records.mjs';
-import { clientDir, layout, listDeliverables, readClient } from '../workspace.mjs';
+import { layout, listDeliverables, projectDir, readClient } from '../workspace.mjs';
 
 // The review deck: one slide per asset showing the current deck visual and every studio version in
 // order, with what changed, when, the model and the status, next to the brief and the open comments.
@@ -63,9 +63,9 @@ function briefSections(file) {
 /** Product and key message as written on the asset's latest slide in the working deck. */
 function fieldsFromDeck(deckDir, code) {
   if (!deckDir) return {};
-  const n = (readYaml(path.join(deckDir, 'deck.yaml'), {})?.slides ?? []).filter((x) => String(x.code ?? '').toLowerCase() === code.toLowerCase()).map((x) => x.n).at(-1);
+  const n = (readYaml(layout.deckYaml(deckDir), {})?.slides ?? []).filter((x) => String(x.code ?? '').toLowerCase() === code.toLowerCase()).map((x) => x.n).at(-1);
   if (!n) return {};
-  const md = fs.existsSync(path.join(deckDir, 'slides.md')) ? fs.readFileSync(path.join(deckDir, 'slides.md'), 'utf8') : '';
+  const md = fs.existsSync(layout.deckSlides(deckDir)) ? fs.readFileSync(layout.deckSlides(deckDir), 'utf8') : '';
   const body = md.split(/^## Slide /m).find((b) => b.startsWith(`${n} `) || b.startsWith(`${n}\n`)) ?? '';
   const get = (re) => body.match(re)?.[1]?.replace(/\u000b/g, ', ').replace(/,\s*([-–])/g, ' $1').replace(/,\s*$/, '').replace(/([a-z])([A-Z])/g, '$1, $2').trim() || null;
   return { product: get(/^Product:\s*(.+)$/im), key_message: get(/^Key Messag(?:ing|e):\s*(.+)$/im), slide: n };
@@ -73,8 +73,8 @@ function fieldsFromDeck(deckDir, code) {
 
 function ideaFromDeck(deckDir, code) {
   if (!deckDir) return null;
-  const slides = (readYaml(path.join(deckDir, 'deck.yaml'), {})?.slides ?? []).filter((x) => String(x.code ?? '').toLowerCase() === code.toLowerCase());
-  const md = fs.existsSync(path.join(deckDir, 'slides.md')) ? fs.readFileSync(path.join(deckDir, 'slides.md'), 'utf8') : '';
+  const slides = (readYaml(layout.deckYaml(deckDir), {})?.slides ?? []).filter((x) => String(x.code ?? '').toLowerCase() === code.toLowerCase());
+  const md = fs.existsSync(layout.deckSlides(deckDir)) ? fs.readFileSync(layout.deckSlides(deckDir), 'utf8') : '';
   for (const sl of slides.reverse()) {
     const body = md.split(/^## Slide /m).find((b) => b.startsWith(`${sl.n} `) || b.startsWith(`${sl.n}\n`));
     const long = (body ?? '').split('\n').map((l) => l.trim()).filter((l) => l.length > 120 && !/^Speaker notes:/.test(l));
@@ -185,9 +185,9 @@ function directionView(client, project, code, dir) {
 /** Everything the deck shows, read from the client folder. */
 export function reviewDeckData(client, project, { only, showRejected = false, shortlist = null } = {}) {
   const c = readClient(client);
-  const proj = readYaml(path.join(clientDir(client), 'projects', project, 'project.yaml'), {}) ?? {};
-  const deckDir = proj.deck ? path.join(layout.decks(client), proj.deck) : null;
-  const comments = deckDir ? readJsonl(path.join(deckDir, 'comments.jsonl')) : [];
+  const proj = readYaml(layout.projectYaml(client, project), {}) ?? {};
+  const deckDir = proj.deck ? layout.deck(client, proj.deck) : null;
+  const comments = deckDir ? readJsonl(layout.deckComments(deckDir)) : [];
   const gens = listGenerations({ client, project, limit: 100_000, includeTests: false })
     .filter((g) => g.status === 'done' && g.deliverable)
     .sort((a, b) => String(a.created).localeCompare(String(b.created)));
@@ -195,13 +195,13 @@ export function reviewDeckData(client, project, { only, showRejected = false, sh
   for (const d of listDeliverables(client, project)) {
     if (only && !only.map((x) => x.toLowerCase()).includes(d.code.toLowerCase())) continue;
     const mine = gens.filter((g) => String(g.deliverable).toLowerCase() === d.code.toLowerCase());
-    const meta = readYaml(path.join(d.dir, 'deliverable.yaml'), {}) ?? {};
+    const meta = readYaml(layout.assetYaml(d.dir), {}) ?? {};
     const board = conceptBoard(meta, d.dir);
     // An asset with a direction.yaml (the deck's idea, written up) gets one Concept board page instead of A/B/C directions.
-    const direction = fs.existsSync(path.join(d.dir, 'direction.yaml')) ? directionView(client, project, d.code, d.dir) : null;
+    const direction = fs.existsSync(layout.assetDirection(d.dir)) ? directionView(client, project, d.code, d.dir) : null;
     // A chosen list (`only`) shows every asset in it, generated or not; otherwise only assets with versions, a concept board or a direction.
     if (!mine.length && !board.length && !direction && !only) continue;
-    const brief = briefSections(path.join(d.dir, 'brief.md'));
+    const brief = briefSections(layout.assetBrief(d.dir));
     const visual = (meta.files ?? []).filter((f) => f.role === 'visual' && !f.blank).at(-1);
     const versions = [];
     // deliverable.yaml captions: { "<version id or its last characters>:<output>": "Short description of the image" }
@@ -1032,7 +1032,7 @@ export async function buildSections(client, project, { only, cover = null, short
   sections.push({ key: 'overview', slides: overviewSlides(data, meta, 0) });
   // Scene guides for the looks that cover assets in this deck, before the assets.
   const codes = new Set(data.assets.map((a) => a.code.toLowerCase()));
-  const projDir = path.join(clientDir(client), 'projects', project);
+  const projDir = projectDir(client, project);
   for (const l of listLooks(client, project)) {
     if ((l.applies_to ?? []).some((c) => codes.has(String(c).toLowerCase()))) sections.push({ key: `scene:${l.file}`, slides: await sceneSlides(l, meta, projDir) });
   }
@@ -1127,7 +1127,7 @@ export async function buildReviewDeck(client, project, { only, cover = null, mod
 export function deckRenames(client, project, live, since = null) {
   if (!live?.sections) return { renames: {}, renumbers: [] };
   const done = new Set(live.renumbers_applied ?? []);
-  const list = (readYaml(path.join(clientDir(client), 'projects', project, 'renumber.yaml'), {})?.renumbers ?? []).filter((r) => r?.at && !done.has(String(r.at)) && (!since || String(r.at) > String(since))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const list = (readYaml(layout.renumber(client, project), {})?.renumbers ?? []).filter((r) => r?.at && !done.has(String(r.at)) && (!since || String(r.at) > String(since))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   let codes = {}; // old code → current code
   for (const r of list) {
     const map = Object.fromEntries(Object.entries(r.map ?? {}).map(([o, n]) => [String(o).toUpperCase(), String(n).toUpperCase()]));
@@ -1151,7 +1151,7 @@ export async function publishReviewDeck(client, project, { deck = null, only, co
   // versions only). `redraw` limits an update to those asset codes; every other asset's slides stay as they are.
   if (!['draft', 'team'].includes(target)) throw new StudioError(`Unknown deck "${target}": use draft or team.`);
   const LINK = target === 'team' ? 'team_review' : 'review_deck';
-  const file = path.join(clientDir(client), 'projects', project, 'project.yaml');
+  const file = layout.projectYaml(client, project);
   const proj = readYaml(file, {}) ?? {};
   const { fileId } = await import('../google/api.mjs');
   const { getFile, updateFile } = await import('../google/drive.mjs');

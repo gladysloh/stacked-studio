@@ -6,7 +6,7 @@ import { StudioError } from './errors.mjs';
 import { readJsonl, readYaml, sha256, writeYamlAtomic } from './fsutil.mjs';
 import { mediaPath, putMedia, mimeFromName } from './media.mjs';
 import { paths, which } from './paths.mjs';
-import { clientDir, layout, readClient } from './workspace.mjs';
+import { FILES, clientDir, layout, readClient } from './workspace.mjs';
 
 // Sharing a client with a teammate: a zip of the readable files (config, brand, knowledge, briefs,
 // records, review logs). Media stays out by default — approved images live on Drive and are fetched
@@ -118,7 +118,7 @@ export function importClient(zip, { as, base = null } = {}) {
     const r = spawnSync('unzip', ['-q', zip, '-d', stage]);
     if (r.status !== 0) throw new StudioError('unzip failed.');
     const src = path.join(stage, tops[0]);
-    if (!fs.existsSync(path.join(src, 'client.yaml'))) throw new StudioError('The zip has no client.yaml, so it is not a client export.');
+    if (!fs.existsSync(path.join(src, FILES.client))) throw new StudioError('The zip has no client.yaml, so it is not a client export.');
     const slug = as ?? tops[0];
     const dest = clientDir(slug);
     const report = { client: slug, added: 0, updated: 0, kept_local: 0, merged_entries: 0, unchanged: 0, conflicts: [], media: 0 };

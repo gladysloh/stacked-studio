@@ -4,8 +4,8 @@ import { teamConfig } from '../config.mjs';
 import { StudioError } from '../errors.mjs';
 import { readYaml, slugify, writeJsonAtomic, readJson, writeYamlAtomic } from '../fsutil.mjs';
 import { EXT, mediaPath } from '../media.mjs';
-import { paths } from '../paths.mjs';
 import { addReview, requireGeneration, reviewsFor, withReview } from '../records.mjs';
+import { DIRS, DRIVE_PROJECT_FOLDERS, cache, layout, statusDriveKey } from '../layout.mjs';
 import { SCRATCH, clientDir, listDeliverables, listProjects, readClient } from '../workspace.mjs';
 import { fileId } from './api.mjs';
 import { downloadTo, ensurePath, findByName, getFile, indexClientDrive, updateFile, uploadPath } from './drive.mjs';
@@ -28,7 +28,7 @@ export function clientFolderId(client) {
 }
 
 function setClientFolder(client, id, url) {
-  const file = path.join(clientDir(client), 'client.yaml');
+  const file = layout.clientYaml(client);
   const c = readYaml(file, {});
   c.links = { ...(c.links ?? {}), drive_folder: { id, url: url ?? folderLink(id) } };
   writeYamlAtomic(file, c);
@@ -46,7 +46,7 @@ export async function linkClientFolder(client, ref, { readOnly = false } = {}) {
   if (meta.mimeType !== 'application/vnd.google-apps.folder') throw new StudioError(`"${meta.name}" is not a folder.`);
   const url = meta.webViewLink ?? folderLink(meta.id);
   if (readOnly) {
-    const file = path.join(clientDir(client), 'client.yaml');
+    const file = layout.clientYaml(client);
     const c = readYaml(file, {});
     const list = (c.links?.drive_read ?? []).filter((f) => (typeof f === 'string' ? fileId(f) : f.id) !== meta.id);
     c.links = { ...(c.links ?? {}), drive_read: [...list, { id: meta.id, name: meta.name, url }] };
@@ -93,16 +93,15 @@ export async function indexDrive(client) {
 // A status change moves a saved image's Drive file (same id and link).
 // The team can rename them in team.yaml (google.project_folders); the keys stay the same, and a
 // project's existing folders are renamed in place (same folder, same links).
-export const PROJECT_FOLDERS = { working: '01_Generated', rejected: '02_Rejected', selected: '03_Selected', submitted: '04_Submitted', final: '05_Final', decks: '06_Review Decks' };
-const STATUS_DRIVE = { approved: 'final', submitted: 'submitted', selected: 'selected', refine: 'selected', rejected: 'rejected' };
-const statusFolder = (status) => STATUS_DRIVE[status] ?? 'working';
+export const PROJECT_FOLDERS = DRIVE_PROJECT_FOLDERS;
+const statusFolder = statusDriveKey;
 export const projectFolderNames = () => ({ ...PROJECT_FOLDERS, ...(teamConfig().google?.project_folders ?? {}) });
 
 /** Creates (or finds) the project's numbered folders in the client's Drive folder and records their ids in project.yaml. */
 export async function ensureProjectFolders(client, project) {
   const base = clientFolderId(client);
   if (!base) throw new StudioError(`${client} has no Drive folder yet.`, `studio drive init ${client}`);
-  const file = path.join(clientDir(client), 'projects', project, 'project.yaml');
+  const file = layout.projectYaml(client, project);
   const meta = readYaml(file, null);
   if (!meta) throw new StudioError(`There's no project "${project}" for ${client}.`);
   const top = await ensurePath(base, meta.name ?? project);
@@ -128,7 +127,7 @@ async function renameFile(id, name) {
 
 /** The Drive folder id for one of a project's numbered folders, creating them on first use. */
 export async function projectFolder(client, project, key) {
-  const known = readYaml(path.join(clientDir(client), 'projects', project, 'project.yaml'), {})?.links?.drive;
+  const known = readYaml(layout.projectYaml(client, project), {})?.links?.drive;
   if (known?.[key]) return known[key];
   return (await ensureProjectFolders(client, project)).folders[key];
 }
@@ -177,7 +176,7 @@ export async function pushProjectVersions(client, project, { includeTests = fals
       else out.in_place++;
     }
   }
-  const folders = readYaml(path.join(clientDir(client), 'projects', project, 'project.yaml'), {})?.links?.drive;
+  const folders = readYaml(layout.projectYaml(client, project), {})?.links?.drive;
   return { ...out, url: folders?.folder ? `https://drive.google.com/drive/folders/${folders.folder}` : null };
 }
 
@@ -205,9 +204,9 @@ export async function saveToDrive({ id, output = 0, folder = null, name = null }
   const up = await uploadPath(file, { parentId, name: fileName, mime: o.mime ?? 'image/png', description });
   const value = { drive_id: up.id, link: up.webViewLink ?? `https://drive.google.com/file/d/${up.id}/view`, folder_id: parentId, name: up.name };
   addReview({ target: id, output, action: 'save', value });
-  const known = readJson(path.join(paths().cache, 'drive', 'fetched.json'), {}) ?? {};
+  const known = readJson(cache.driveFetched(), {}) ?? {};
   known[up.id] = { sha: o.sha, mime: o.mime, md5: up.md5Checksum ?? null, modified: up.modifiedTime ?? null, name: up.name };
-  writeJsonAtomic(path.join(paths().cache, 'drive', 'fetched.json'), known);
+  writeJsonAtomic(cache.driveFetched(), known);
   return { id, output, status: o.status, ...value };
 }
 
@@ -232,7 +231,7 @@ export async function syncClient(client) {
   const os = await import('node:os');
   const fs = await import('node:fs');
   const { exportClient, importClient, textHashes } = await import('../share.mjs');
-  const stateFile = path.join(paths().cache, 'drive', 'sync.json');
+  const stateFile = cache.driveSync();
   const state = readJson(stateFile, {}) ?? {};
   const folder = await ensurePath(fileId(root), '_client-packs');
   const name = `${client}.zip`;
@@ -258,7 +257,8 @@ export async function syncClient(client) {
   }
 }
 
-export const PUSH_PARTS = { brand: 'brand/logos', products: 'products', library: 'library', final: 'projects/*/*/final', versions: 'projects/*/*/versions', references: 'projects/*/*/references' };
+const inAssets = (dir) => [DIRS.projects, '*', '*', dir].join('/');
+export const PUSH_PARTS = { brand: [DIRS.brand, DIRS.logos].join('/'), products: DIRS.products, library: DIRS.library, final: inAssets(DIRS.final), versions: inAssets(DIRS.versions), references: inAssets(DIRS.references) };
 
 /**
  * Uploads the client's readable folders to its Drive folder with the same names and layout, when the
@@ -278,8 +278,8 @@ export async function pushToDrive(client, { parts = ['brand', 'products', 'libra
     if (!pattern) throw new StudioError(`Unknown part "${part}". Use: ${Object.keys(PUSH_PARTS).join(', ')}.`);
     // projects/*/*/final → every deliverable's final/ (found the same way everywhere, so older
     // projects with group folders are included); other * expand one folder level at a time.
-    const inDeliverables = pattern.match(/^projects\/\*\/\*\/(.+)$/)?.[1];
-    let roots = inDeliverables ? listProjects(client).flatMap((p) => listDeliverables(client, p.slug).map((d) => path.posix.join('projects', p.slug, d.rel.split(path.sep).join('/'), inDeliverables))) : [''];
+    const inDeliverables = pattern.startsWith(inAssets('')) ? pattern.slice(inAssets('').length) || undefined : undefined;
+    let roots = inDeliverables ? listProjects(client).flatMap((p) => listDeliverables(client, p.slug).map((d) => path.posix.join(DIRS.projects, p.slug, d.rel.split(path.sep).join('/'), inDeliverables))) : [''];
     for (const seg of inDeliverables ? [] : pattern.split('/')) {
       roots = roots.flatMap((r) => {
         if (seg !== '*') return [path.posix.join(r, seg)];
@@ -296,7 +296,7 @@ export async function pushToDrive(client, { parts = ['brand', 'products', 'libra
       }
     }
   }
-  const stateFile = path.join(paths().cache, 'drive', 'pushed.json');
+  const stateFile = cache.drivePushed();
   const state = readJson(stateFile, {}) ?? {};
   const done = (state[client] ??= {});
   const todo = files.filter((rel) => {

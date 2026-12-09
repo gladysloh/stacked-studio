@@ -17,8 +17,8 @@ import { ensureProject, layout, resolveClient } from './workspace.mjs';
 export const BATCH_STATUSES = ['draft', 'approved', 'running', 'done', 'partial'];
 const ITEM_FIELDS = ['code', 'key', 'feedback', 'based_on', 'edit_of', 'edit_output', 'prompt_before', 'prompt', 'instruction', 'what_changed', 'inputs', 'n', 'aspect', 'allow_text', 'context_used'];
 
-const dir = (client, project) => path.join(layout.records(client, project), 'batches');
-const file = (client, project, id) => path.join(dir(client, project), `${id}.yaml`);
+const dir = (client, project) => layout.batches(client, project);
+const file = (client, project, id) => layout.batch(client, project, id);
 
 function where(client, project) {
   const c = resolveClient(client);
@@ -229,7 +229,7 @@ async function syncInBackground(client, project, id, codes) {
   } catch (err) {
     out.drive = { error: err.message };
   }
-  const proj = readYaml(path.join(layout.records(client, project), '..', 'project.yaml'), {}) ?? {};
+  const proj = readYaml(layout.projectYaml(client, project), {}) ?? {};
   if (proj.links?.review_deck) {
     try {
       const { publishReviewDeck } = await import('./decks/review-deck.mjs');

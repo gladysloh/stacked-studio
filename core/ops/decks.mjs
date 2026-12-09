@@ -76,9 +76,8 @@ export default {
         if (images) {
           const { exportPptx } = await import('../google/drive.mjs');
           const { importPptx } = await import('../decks/pptx.mjs');
-          const { paths } = await import('../paths.mjs');
-          const path = await import('node:path');
-          const file = await exportPptx(d, path.join(paths().cache, 'decks', `${r.deck}.pptx`));
+          const { cache } = await import('../layout.mjs');
+          const file = await exportPptx(d, cache.deckPptx(r.deck));
           const filed = importPptx(slug, file, { project, force: true });
           const { seedProject } = await import('../directions.mjs');
           r.images = { project: filed.project, deliverables: filed.deliverables, images_stored: filed.images_stored, section_images: filed.section_images };

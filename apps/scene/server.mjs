@@ -7,6 +7,7 @@ import { hasCookie, hostOriginError, openInBrowser, readRaw as readRawBody, send
 import YAML from 'yaml';
 import { paths } from '../../core/paths.mjs';
 import { deliverablesIn, SCRATCH } from '../../core/workspace.mjs';
+import { DIRS, FILES, SCAN_SKIP, layout } from '../../core/layout.mjs';
 
 // Scene: a browser photo-set editor (React + three.js, no build). Compose products, set, camera and
 // lights per asset; the set is saved in the asset's 3d/ folder (scene.json, one working file) and
@@ -20,11 +21,10 @@ const STATIC = Object.fromEntries([['/', 'index.html'], ...['app.js', 'doc.js', 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.hdr': 'application/octet-stream' };
 /** Files an asset can hold beside its models: where they go and how to recognise them. */
 const KINDS = {
-  texture: { dir: 'textures', ext: ['.png', '.jpg', '.jpeg'], ok: (b) => b.subarray(1, 4).toString() === 'PNG' || (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff), limit: 60_000_000 },
-  hdri: { dir: 'hdri', ext: ['.hdr'], ok: (b) => /^#\?(RADIANCE|RGBE)/.test(b.subarray(0, 12).toString('latin1')), limit: 300_000_000 },
+  texture: { dir: DIRS.textures, ext: ['.png', '.jpg', '.jpeg'], ok: (b) => b.subarray(1, 4).toString() === 'PNG' || (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff), limit: 60_000_000 },
+  hdri: { dir: DIRS.hdri, ext: ['.hdr'], ok: (b) => /^#\?(RADIANCE|RGBE)/.test(b.subarray(0, 12).toString('latin1')), limit: 300_000_000 },
 };
 const kindOf = (name) => Object.entries(KINDS).find(([, k]) => k.ext.some((e) => name.toLowerCase().endsWith(e)))?.[0] ?? null;
-const SKIP = new Set(['node_modules', '_archive', 'archive', 'versions', '_records', 'references', 'final', 'concepts']);
 const idOf = (p) => crypto.createHash('sha1').update(path.resolve(p)).digest('hex').slice(0, 12);
 /** The id the scene editor uses for an asset folder (?d=<id>). */
 export const deliverableId = idOf;
@@ -52,14 +52,14 @@ function walkGlbs(dir, depth = 8, out = []) {
     if (e.name.startsWith('.')) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      if (depth > 0 && !SKIP.has(e.name)) walkGlbs(p, depth - 1, out);
+      if (depth > 0 && !SCAN_SKIP.has(e.name)) walkGlbs(p, depth - 1, out);
     } else if (e.isFile() && e.name.toLowerCase().endsWith('.glb')) out.push(p);
   }
   return out;
 }
 
 function clientDirs(workspace, { scratch = false } = {}) {
-  const clients = path.join(workspace, 'clients');
+  const clients = path.join(workspace, DIRS.clients);
   return listDir(clients)
     .filter((c) => c.isDirectory() && !c.name.startsWith('.') && (!c.name.startsWith('_') || (scratch && c.name === SCRATCH)))
     .map((c) => path.join(clients, c.name));
@@ -67,7 +67,7 @@ function clientDirs(workspace, { scratch = false } = {}) {
 
 /** A product's GLBs: grouped by name without -vN; the newest version of each group. */
 function productGlbs(dir) {
-  const files = listDir(path.join(dir, '3d')).filter((f) => f.isFile() && f.name.toLowerCase().endsWith('.glb'));
+  const files = listDir(layout.asset3d(dir)).filter((f) => f.isFile() && f.name.toLowerCase().endsWith('.glb'));
   const ver = (n) => Number(n.match(/-v(\d+)\.glb$/i)?.[1] ?? 0);
   const fam = (n) => n.replace(/(-v\d+)?\.glb$/i, '');
   const top = new Map();
@@ -75,14 +75,14 @@ function productGlbs(dir) {
     const k = fam(f.name);
     if (!top.has(k) || ver(f.name) > ver(top.get(k))) top.set(k, f.name);
   }
-  const mtime = (n) => fs.statSync(path.join(dir, '3d', n)).mtimeMs;
+  const mtime = (n) => fs.statSync(path.join(layout.asset3d(dir), n)).mtimeMs;
   const newest = [...top.values()].sort((a, b) => mtime(b) - mtime(a))[0];
-  return files.map((f) => ({ file: path.join(dir, '3d', f.name), version: ver(f.name) || null, latest: top.get(fam(f.name)) === f.name, newest: f.name === newest }));
+  return files.map((f) => ({ file: path.join(layout.asset3d(dir), f.name), version: ver(f.name) || null, latest: top.get(fam(f.name)) === f.name, newest: f.name === newest }));
 }
 
 /** A product's real size from product.yaml (model_3d.size_mm), when it has numbers. */
 function realSize(productDir) {
-  const s = readYaml(path.join(productDir, 'product.yaml')).model_3d?.size_mm;
+  const s = readYaml(layout.productYaml(productDir)).model_3d?.size_mm;
   return s && ['width', 'depth', 'height'].some((k) => Number.isFinite(s[k])) ? { width: s.width ?? null, depth: s.depth ?? null, height: s.height ?? null } : null;
 }
 
@@ -101,12 +101,12 @@ export function discoverAssets({ workspace = paths().workspace, folders = [] } =
     if (!found.has(path.resolve(file))) found.set(path.resolve(file), makeAsset(workspace, path.resolve(file), extra));
   };
   for (const c of clientDirs(workspace)) {
-    for (const p of listDir(path.join(c, 'products'))) {
+    for (const p of listDir(path.join(c, DIRS.products))) {
       if (!p.isDirectory()) continue;
-      for (const g of productGlbs(path.join(c, 'products', p.name))) add(g.file, { group: p.name, version: g.version, autoload: g.newest, product: true });
+      for (const g of productGlbs(path.join(c, DIRS.products, p.name))) add(g.file, { group: p.name, version: g.version, autoload: g.newest, product: true });
     }
-    for (const file of walkGlbs(path.join(c, 'projects'))) {
-      if (path.basename(path.dirname(file)) === 'web' && path.basename(path.dirname(path.dirname(file))) === '3d') {
+    for (const file of walkGlbs(path.join(c, DIRS.projects))) {
+      if (path.basename(path.dirname(file)) === DIRS.web && path.basename(path.dirname(path.dirname(file))) === DIRS.threeD) {
         add(file, { group: path.basename(path.dirname(path.dirname(path.dirname(file)))), autoload: true });
       }
     }
@@ -119,10 +119,10 @@ export function discoverAssets({ workspace = paths().workspace, folders = [] } =
 export function discoverDeliverables({ workspace = paths().workspace } = {}) {
   const out = [];
   for (const c of clientDirs(workspace, { scratch: true })) {
-    for (const p of listDir(path.join(c, 'projects'))) {
+    for (const p of listDir(path.join(c, DIRS.projects))) {
       if (!p.isDirectory() || p.name.startsWith('.')) continue;
-      for (const d of deliverablesIn(path.join(c, 'projects', p.name))) {
-        if (!fs.existsSync(path.join(d.dir, 'deliverable.yaml'))) continue; // an asset has its deliverable.yaml
+      for (const d of deliverablesIn(path.join(c, DIRS.projects, p.name))) {
+        if (!fs.existsSync(layout.assetYaml(d.dir))) continue; // an asset has its deliverable.yaml
         out.push({ id: idOf(d.dir), dir: d.dir, code: d.code, name: d.folder, project: p.name, client: path.basename(c) });
       }
     }
@@ -132,10 +132,10 @@ export function discoverDeliverables({ workspace = paths().workspace } = {}) {
 
 /** Product names an asset uses: deliverable.yaml messaging, else the brief's "## Product" section. */
 function productTerms(dir) {
-  const y = readYaml(path.join(dir, 'deliverable.yaml'));
+  const y = readYaml(layout.assetYaml(dir));
   let text = (y.messaging || []).map((m) => m.product).find(Boolean);
-  if (!text && fs.existsSync(path.join(dir, 'brief.md'))) {
-    text = fs.readFileSync(path.join(dir, 'brief.md'), 'utf8').match(/##\s*Products?\s*\n+([^\n#]+)/i)?.[1];
+  if (!text && fs.existsSync(layout.assetBrief(dir))) {
+    text = fs.readFileSync(layout.assetBrief(dir), 'utf8').match(/##\s*Products?\s*\n+([^\n#]+)/i)?.[1];
   }
   return String(text || '')
     .split(/,|\+|&|\/|\band\b|\n/i)
@@ -145,7 +145,7 @@ function productTerms(dir) {
 
 /** The frame shape of an asset: its visual's size reduced (1080×1440 -> 3:4), else 4:5. */
 function assetAspect(dir) {
-  const y = readYaml(path.join(dir, 'deliverable.yaml'));
+  const y = readYaml(layout.assetYaml(dir));
   const f = (y.files || []).find((x) => x.role === 'visual' && x.width && x.height) || (y.files || []).find((x) => x.width && x.height);
   if (!f) return [4, 5];
   const g = gcd(f.width, f.height);
@@ -156,10 +156,10 @@ const r1 = (v) => Math.round(v * 10) / 10;
 
 /** What an asset needs: its products' GLBs (newest load), its own 3d/ GLBs, its frame shape and saved scene. */
 export function deliverableContext(d, { workspace = paths().workspace } = {}) {
-  const clientDir = path.join(workspace, 'clients', d.client);
-  const products = listDir(path.join(clientDir, 'products'))
+  const clientDir = path.join(workspace, DIRS.clients, d.client);
+  const products = listDir(path.join(clientDir, DIRS.products))
     .filter((p) => p.isDirectory())
-    .map((p) => ({ slug: p.name, dir: path.join(clientDir, 'products', p.name), name: readYaml(path.join(clientDir, 'products', p.name, 'product.yaml')).name || p.name }));
+    .map((p) => ({ slug: p.name, dir: path.join(clientDir, DIRS.products, p.name), name: readYaml(layout.productYaml(path.join(clientDir, DIRS.products, p.name))).name || p.name }));
   const terms = productTerms(d.dir);
   const matched = [];
   const unmatched = [];
@@ -177,22 +177,22 @@ export function deliverableContext(d, { workspace = paths().workspace } = {}) {
     assets.push(makeAsset(workspace, file, extra));
   };
   for (const p of matched) for (const g of productGlbs(p.dir)) add(g.file, { group: p.slug, version: g.version, autoload: g.newest, product: true, real_mm: realSize(p.dir) });
-  for (const file of walkGlbs(path.join(d.dir, '3d'), 3)) add(file, { group: d.code, autoload: true });
+  for (const file of walkGlbs(layout.asset3d(d.dir), 3)) add(file, { group: d.code, autoload: true });
   for (const p of products) for (const g of productGlbs(p.dir)) add(g.file, { group: p.slug, version: g.version, product: true, real_mm: realSize(p.dir) });
   const files = [];
   for (const [kind, k] of Object.entries(KINDS)) {
-    for (const e of listDir(path.join(d.dir, '3d', k.dir))) {
-      if (e.isFile() && kindOf(e.name) === kind) files.push(makeFile(workspace, path.join(d.dir, '3d', k.dir, e.name), kind));
+    for (const e of listDir(path.join(layout.asset3d(d.dir), k.dir))) {
+      if (e.isFile() && kindOf(e.name) === kind) files.push(makeFile(workspace, path.join(layout.asset3d(d.dir), k.dir, e.name), kind));
     }
   }
-  const sceneFile = path.join(d.dir, '3d', 'scene.json');
+  const sceneFile = layout.scene(d.dir);
   let scene = null;
   try {
     scene = JSON.parse(fs.readFileSync(sceneFile, 'utf8'));
   } catch {}
   const withoutModel = matched.filter((p) => !productGlbs(p.dir).length).map((p) => p.name);
   return {
-    deliverable: { id: d.id, code: d.code, name: d.name, project: d.project, aspect: assetAspect(d.dir), products: matched.map((p) => p.name), unmatched, withoutModel, folder: path.relative(workspace, path.join(d.dir, '3d')).split(path.sep).join('/') },
+    deliverable: { id: d.id, code: d.code, name: d.name, project: d.project, aspect: assetAspect(d.dir), products: matched.map((p) => p.name), unmatched, withoutModel, folder: path.relative(workspace, layout.asset3d(d.dir)).split(path.sep).join('/') },
     assets,
     files,
     scene,
@@ -206,7 +206,7 @@ function makeFile(workspace, file, kind) {
 
 /** An asset's renders, newest first. */
 function listRenders(d) {
-  const dir = path.join(d.dir, '3d', 'renders');
+  const dir = layout.renders(d.dir);
   return listDir(dir)
     .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.png'))
     .map((e) => ({ name: e.name, time: fs.statSync(path.join(dir, e.name)).mtimeMs, json: fs.existsSync(path.join(dir, e.name.replace(/\.png$/i, '.json'))), url: `/render/${d.id}/${encodeURIComponent(e.name)}` }))
@@ -295,18 +295,18 @@ export async function startScene({ folders = [], asset = null, port = 4323, host
       if (m === 'GET' && rf) {
         const d = deliverable(rf[1]);
         const name = safeName(decodeURIComponent(rf[2]), '.png') || safeName(decodeURIComponent(rf[2]), '.json');
-        return d && name ? sendFile(res, path.join(d.dir, '3d', 'renders', name)) : send(res, 404, { error: 'Not found.' });
+        return d && name ? sendFile(res, path.join(layout.renders(d.dir), name)) : send(res, 404, { error: 'Not found.' });
       }
       if (m === 'POST' && ['/api/scene', '/api/render', '/api/render-scene', '/api/upload'].includes(url.pathname)) {
         const d = deliverable(url.searchParams.get('d'));
         if (!d) return send(res, 404, { error: 'Asset not found.' });
-        const dir = path.join(d.dir, '3d');
+        const dir = layout.asset3d(d.dir);
         if (url.pathname === '/api/scene') {
           const body = await readRaw(req, 5_000_000);
           const j = JSON.parse(body.toString('utf8'));
           if (!j || typeof j !== 'object' || !Array.isArray(j.objects)) return send(res, 400, { error: 'Not a scene.' });
-          writeAtomic(path.join(dir, 'scene.json'), JSON.stringify(j, null, 2));
-          return send(res, 200, { ok: true, file: `${path.relative(workspace, dir).split(path.sep).join('/')}/scene.json` });
+          writeAtomic(path.join(dir, FILES.scene), JSON.stringify(j, null, 2));
+          return send(res, 200, { ok: true, file: `${path.relative(workspace, dir).split(path.sep).join('/')}/${FILES.scene}` });
         }
         const rel = (f) => path.relative(workspace, f).split(path.sep).join('/');
         if (url.pathname === '/api/render') {
@@ -314,7 +314,7 @@ export async function startScene({ folders = [], asset = null, port = 4323, host
           if (!name) return send(res, 400, { error: 'Bad file name.' });
           const body = await readRaw(req, 200_000_000);
           if (body.subarray(1, 4).toString() !== 'PNG') return send(res, 400, { error: 'Not a PNG.' });
-          const file = path.join(dir, 'renders', name);
+          const file = path.join(dir, DIRS.renders, name);
           writeAtomic(file, body);
           return send(res, 200, { ok: true, file: rel(file) });
         }
@@ -323,7 +323,7 @@ export async function startScene({ folders = [], asset = null, port = 4323, host
           if (!name) return send(res, 400, { error: 'Bad file name.' });
           const j = JSON.parse((await readRaw(req, 5_000_000)).toString('utf8'));
           if (!j || typeof j !== 'object' || !Array.isArray(j.objects)) return send(res, 400, { error: 'Not a scene.' });
-          const file = path.join(dir, 'renders', name);
+          const file = path.join(dir, DIRS.renders, name);
           writeAtomic(file, JSON.stringify(j, null, 2));
           return send(res, 200, { ok: true, file: rel(file) });
         }
@@ -374,7 +374,7 @@ export async function startScene({ folders = [], asset = null, port = 4323, host
   const link = `http://127.0.0.1:${actual}/login?t=${token}`;
   if (!quiet) {
     const d = current && deliverable(current);
-    console.log(`Scene editor: ${link}\n${d ? `Asset ${d.code}: the set is saved to ${path.relative(process.cwd(), path.join(d.dir, '3d', 'scene.json'))}` : 'Pick an asset in the editor to save its set.'}\nKeep this window open. Ctrl+C to stop.`);
+    console.log(`Scene editor: ${link}\n${d ? `Asset ${d.code}: the set is saved to ${path.relative(process.cwd(), layout.scene(d.dir))}` : 'Pick an asset in the editor to save its set.'}\nKeep this window open. Ctrl+C to stop.`);
   }
   if (open) openInBrowser(link);
   // a link straight to one asset's studio (the Workbench's "3D Studio" button)

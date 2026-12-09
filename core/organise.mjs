@@ -4,7 +4,8 @@ import path from 'node:path';
 import { readJson, readYaml, sha256, slugify, writeJsonAtomic } from './fsutil.mjs';
 import { EXT, mediaPath } from './media.mjs';
 import { listGenerations, withReview } from './records.mjs';
-import { clientDir, layout, listDeliverables, listProjects, sortIntoGroupFolders } from './workspace.mjs';
+import { DIRS, VERSION_FOLDERS, rel as relPath } from './layout.mjs';
+import { clientDir, ensureDir, layout, listDeliverables, listProjects, sortIntoGroupFolders } from './workspace.mjs';
 import { listProducts } from './products.mjs';
 import { readSections, sectionSlug } from './sections.mjs';
 
@@ -14,9 +15,11 @@ import { readSections, sectionSlug } from './sections.mjs';
 // this tree can be rebuilt at any time. Files a person added themselves are never touched: only
 // files listed in clients/<c>/.organised.json (placed by the studio) are moved or removed.
 
-const MANIFEST = '.organised.json';
 const short = (sha) => sha.slice(0, 6);
 const ext = (sha, mime) => EXT[mime] ?? path.extname(mediaPath(sha) ?? '') ?? '.png';
+// A subject that slugifies to nothing kept an empty folder part ("library/references//x") in the
+// manifest keys; rel.* drops empty parts, so those keys are composed as before.
+const libraryKey = (folder, build, subject, name) => (subject ? build(subject, name) : [DIRS.library, folder, subject, name].join('/'));
 const nice = (s, max = 48) => slugify(String(s ?? '').replace(/^slide \d+ ·\s*/i, '')).slice(0, max).replace(/-+$/, '') || 'image';
 
 /**
@@ -24,7 +27,7 @@ const nice = (s, max = 48) => slugify(String(s ?? '').replace(/^slide \d+ ·\s*/
  * COPYFILE_FICLONE silently makes a full copy, so APFS clones go through `cp -c` instead.
  */
 export function placeCopy(src, dest) {
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  ensureDir(path.dirname(dest));
   if (process.platform === 'darwin' && spawnSync('/bin/cp', ['-c', src, dest]).status === 0) return;
   fs.copyFileSync(src, dest, fs.constants.COPYFILE_FICLONE);
 }
@@ -43,12 +46,11 @@ export function desiredTree(client) {
 
   // Products: products/<p>/photos|cutouts/<p>-NN, groups under products/_groups/<g>/
   for (const p of listProducts(client)) {
-    const base = p.group ? `products/_groups/${p.slug}` : `products/${p.slug}`;
     const counts = {};
     for (const c of p.cutouts ?? []) {
-      const kind = c.kind === 'cutout' ? 'cutouts' : 'photos';
+      const kind = c.kind === 'cutout' ? 'cutout' : 'photo';
       counts[kind] = (counts[kind] ?? 0) + 1;
-      put(`${base}/${kind}/${p.slug}-${two(counts[kind])}`, c.sha, c.mime);
+      put(relPath.productFile(p.slug, kind, `${p.slug}-${two(counts[kind])}`, { group: Boolean(p.group) }), c.sha, c.mime);
     }
   }
 
@@ -56,19 +58,19 @@ export function desiredTree(client) {
   for (const it of readYaml(layout.references(client), {})?.items ?? []) {
     if (!it.sha || /^not a reference/i.test(it.take ?? '')) continue;
     const label = it.take ?? it.name ?? it.title ?? it.note;
-    if (it.kind === 'logo') put(`brand/logos/${nice(it.name ?? 'logo')}-${short(it.sha)}`, it.sha, it.mime);
+    if (it.kind === 'logo') put(relPath.logo(`${nice(it.name ?? 'logo')}-${short(it.sha)}`), it.sha, it.mime);
     else if (it.kind === 'document') continue;
-    else put(`library/references/${slugify(it.subject ?? 'unsorted')}/${nice(label)}-${short(it.sha)}`, it.sha, it.mime);
+    else put(libraryKey(DIRS.references, relPath.reference, slugify(it.subject ?? 'unsorted'), `${nice(label)}-${short(it.sha)}`), it.sha, it.mime);
   }
   for (const it of readYaml(layout.pastWork(client), {})?.items ?? []) {
-    if (it.sha) put(`library/past-work/${slugify(it.subject ?? 'other')}/${nice(it.take ?? it.name ?? it.title)}-${short(it.sha)}`, it.sha, it.mime);
+    if (it.sha) put(libraryKey(DIRS.pastWork, relPath.pastWork, slugify(it.subject ?? 'other'), `${nice(it.take ?? it.name ?? it.title)}-${short(it.sha)}`), it.sha, it.mime);
   }
 
   // Moodboards: library/moodboards/<board>/<title>
   const bdir = layout.boards(client);
   if (fs.existsSync(bdir)) {
     for (const b of fs.readdirSync(bdir)) {
-      for (const it of readYaml(layout.board(client, b), {})?.items ?? []) if (it.sha) put(`library/moodboards/${b}/${nice(it.title ?? it.take)}-${short(it.sha)}`, it.sha);
+      for (const it of readYaml(layout.board(client, b), {})?.items ?? []) if (it.sha) put(relPath.board(b, `${nice(it.title ?? it.take)}-${short(it.sha)}`), it.sha);
     }
   }
 
@@ -77,14 +79,14 @@ export function desiredTree(client) {
   for (const p of listProjects(client)) {
     const deliverables = listDeliverables(client, p.slug);
     for (const d of deliverables) {
-      const meta = readYaml(path.join(d.dir, 'deliverable.yaml'), null);
+      const meta = readYaml(layout.assetYaml(d.dir), null);
       const counts = {};
       for (const f of meta?.files ?? []) {
         if (f.blank) continue;
         const role = f.role ?? 'other';
         counts[role] = (counts[role] ?? 0) + 1;
-        if (role === 'visual') put(`projects/${p.slug}/${d.rel}/versions/deck-${two(counts[role])}`, f.sha, f.mime);
-        else put(`projects/${p.slug}/${d.rel}/references/${role}-${two(counts[role])}`, f.sha, f.mime);
+        if (role === 'visual') put(relPath.deckVisual(p.slug, d.rel, `deck-${two(counts[role])}`), f.sha, f.mime);
+        else put(relPath.assetRef(p.slug, d.rel, `${role}-${two(counts[role])}`), f.sha, f.mime);
       }
     }
     // Section mood/overview images, once per project: references/<section>/<role>-NN
@@ -92,7 +94,7 @@ export function desiredTree(client) {
       const counts = {};
       for (const im of sec.images ?? []) {
         counts[im.role] = (counts[im.role] ?? 0) + 1;
-        put(`projects/${p.slug}/references/${sectionSlug(sec.name)}/${im.role}-${two(counts[im.role])}`, im.sha, im.mime);
+        put(relPath.sectionRef(p.slug, sectionSlug(sec.name), `${im.role}-${two(counts[im.role])}`), im.sha, im.mime);
       }
     }
     const folderFor = new Map(deliverables.map((d) => [d.code.toLowerCase(), d.rel]));
@@ -101,12 +103,11 @@ export function desiredTree(client) {
       const r = withReview(g);
       const label = (g.deliverable ?? nice(g.concept ?? 'image', 24)).replace(/[^A-Za-z0-9_-]/g, '');
       const folder = g.deliverable && folderFor.get(String(g.deliverable).toLowerCase());
-      const base = folder ? `projects/${p.slug}/${folder}` : `projects/${p.slug}`;
       r.outputs.forEach((o, i) => {
         const name = `${label}_v${g.version}${r.outputs.length > 1 ? `_${i + 1}` : ''}_${g.id.slice(-6)}`;
         // One folder per status, so a status change moves the copy: versions/generated (Needs review),
         // versions/selected, versions/refine, versions/submitted (sent, waiting for feedback), versions/rejected; Final goes to final/.
-        put(o.status === 'approved' ? `${base}/final/${name}` : `${base}/versions/${STATUS_FOLDER[o.status] ?? 'generated'}/${name}`, o.sha, o.mime);
+        put(relPath.version(p.slug, folder || null, o.status, name), o.sha, o.mime);
       });
     }
   }
@@ -114,11 +115,9 @@ export function desiredTree(client) {
 }
 
 /** Brings the readable tree in line with the records. Returns what changed. */
-const STATUS_FOLDER = { new: 'generated', selected: 'selected', refine: 'refine', submitted: 'submitted', rejected: 'rejected' };
-
 export function organiseClient(client, { dryRun = false } = {}) {
   const dir = clientDir(client);
-  const manifestFile = path.join(dir, MANIFEST);
+  const manifestFile = layout.organised(client);
   const placed = readJson(manifestFile, {}) ?? {};
   // Asset folders follow their deck group first, so the readable copies land in the right place.
   const grouped = listProjects(client).map((p) => ({ project: p.slug, ...sortIntoGroupFolders(client, p.slug, { dryRun }) }));
@@ -166,15 +165,19 @@ export function organiseClient(client, { dryRun = false } = {}) {
   return out;
 }
 
+// Folder names from older layouts that may still sit empty in a client folder.
+const LEGACY = ['unsorted', 'images', 'approved', 'deck'];
+const PRUNABLE = new RegExp(`/(${[DIRS.versions, DIRS.final, ...VERSION_FOLDERS, DIRS.references, DIRS.photos, DIRS.cutouts, DIRS.logos, ...LEGACY].join('|')})(/|$)`);
+
 function pruneEmpty(dir) {
-  for (const sub of ['products', 'brand', 'library', 'projects']) {
+  for (const sub of [DIRS.products, DIRS.brand, DIRS.library, DIRS.projects]) {
     const walk = (d) => {
       if (!fs.existsSync(d)) return;
       for (const n of fs.readdirSync(d)) {
         const f = path.join(d, n);
         if (fs.statSync(f).isDirectory()) {
           walk(f);
-          if (!fs.readdirSync(f).length && /\/(versions|final|rejected|generated|selected|refine|submitted|references|photos|cutouts|logos|unsorted|images|approved|deck)(\/|$)/.test(f)) fs.rmdirSync(f);
+          if (!fs.readdirSync(f).length && PRUNABLE.test(f)) fs.rmdirSync(f);
         }
       }
     };

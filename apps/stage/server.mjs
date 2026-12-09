@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasCookie, hostOriginError, openInBrowser, readJson, sendFile as sendFileBase, sendJson } from '../shared/http.mjs';
 import { BLENDER_SCRIPTS, blenderPath, runBlender } from '../../core/blender.mjs';
+import { DIRS } from '../../core/layout.mjs';
+import { ensureDir } from '../../core/workspace.mjs';
 
 // Stage: a browser view of a Blender scene (three.js) to pick the angle and move products and props.
 // Same safety as the Workbench: 127.0.0.1 only, one-time login link, Host/Origin checked.
@@ -20,7 +22,7 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** Paths Stage writes, all next to the scene in a stage/ folder. */
 export function stagePaths(blend) {
-  const dir = path.join(path.dirname(blend), 'stage');
+  const dir = path.join(path.dirname(blend), DIRS.stage);
   const base = path.basename(blend, '.blend');
   return { dir, base, glb: path.join(dir, `${base}.glb`), json: path.join(dir, `${base}.json`), layout: path.join(dir, `${base}-layout.json`), saved: path.join(path.dirname(blend), `${base}-stage.blend`) };
 }
@@ -28,7 +30,7 @@ export function stagePaths(blend) {
 /** Exports the scene for the browser (glb + json). */
 export function exportStage(blend) {
   const p = stagePaths(blend);
-  fs.mkdirSync(p.dir, { recursive: true });
+  ensureDir(p.dir);
   const r = runBlender('export_stage.py', { glb: p.glb, json: p.json }, { blend, timeout: 600000 });
   if (!r.ok) throw new Error(r.error || 'Export failed.');
   return p;

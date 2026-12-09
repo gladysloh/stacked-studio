@@ -10,6 +10,7 @@ import { putMedia } from './media.mjs';
 import * as mock from './providers/mock.mjs';
 import { pyReady, uvPath } from './py.mjs';
 import { displayPath, paths, repoRoot, which } from './paths.mjs';
+import { FILES, SCRATCH } from './layout.mjs';
 import { renderLines } from './report.mjs';
 import { linksOk, listSkills, lockMatches } from './skills.mjs';
 
@@ -86,7 +87,7 @@ export async function runChecks() {
   const zipOk = which('zip') && which('unzip');
   add('zip', 'Client import/export', zipOk ? 'ok' : 'warn', zipOk ? 'zip available' : 'zip/unzip missing', zipOk ? undefined : 'Install zip and unzip with your package manager');
 
-  const clients = fs.existsSync(p.clients) ? fs.readdirSync(p.clients).filter((n) => !n.startsWith('.') && n !== '_scratch' && fs.existsSync(path.join(p.clients, n, 'client.yaml'))) : [];
+  const clients = fs.existsSync(p.clients) ? fs.readdirSync(p.clients).filter((n) => !n.startsWith('.') && n !== SCRATCH && fs.existsSync(path.join(p.clients, n, FILES.client))) : [];
   add('clients', 'Clients', 'ok', clients.length ? `${clients.length}: ${clients.join(', ')}` : 'none yet (work without a client, or import one)');
 
   const failed = checks.some((c) => c.status === 'fail');

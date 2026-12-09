@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { author } from './config.mjs';
 import { appendJsonl, readJsonl } from './fsutil.mjs';
 import { loadInputs } from './generate.mjs';
@@ -18,7 +17,7 @@ export const DEFAULT_READ_INSTRUCTION =
   'light direction and quality, sky or background, and colour grade. Use plain natural language, under 200 words. ' +
   'Do not describe or quote any text printed on the product, and do not name the brand or product.';
 
-const readsFile = (client, project) => path.join(layout.records(client, project), 'prompt_reads.jsonl');
+const readsFile = (client, project) => layout.promptReads(client, project);
 
 export async function readPrompt({ images, instruction, client, project, deliverable, provider, model }) {
   const loaded = loadInputs(images);

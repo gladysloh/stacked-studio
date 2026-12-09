@@ -169,7 +169,7 @@ export async function tagDeliverableImages({ client, project, tags }) {
   const unknown = new Set();
   let updated = 0;
   for (const d of listDeliverables(client, project)) {
-    const y = path.join(d.dir, 'deliverable.yaml');
+    const y = layout.assetYaml(d.dir);
     const meta = readYaml(y, null);
     if (!meta?.files) continue;
     let ch = false;

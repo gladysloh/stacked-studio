@@ -3,14 +3,16 @@ import path from 'node:path';
 import { StudioError } from './errors.mjs';
 import { readYaml, sha256, slugify, writeYamlAtomic } from './fsutil.mjs';
 import { mimeFromName, putMedia } from './media.mjs';
-import { clientDir, deliverableDir, ensureProject, layout, SCRATCH } from './workspace.mjs';
+import { DIRS, FILES } from './layout.mjs';
+import { clientDir, deliverableDir, ensureDir, ensureProject, layout, SCRATCH } from './workspace.mjs';
 
 // The inbox: clients/<client>/inbox/ is where uploads land (from the Workbench, Finder or the CLI).
 // Filing moves each image to where it belongs — a product, a reference, past work, a moodboard, a
 // deliverable — with a name and tags, then the readable folders are refreshed.
 
 export const FILE_AS = ['product', 'reference', 'logo', 'past_work', 'board', 'deliverable', 'discard'];
-const NOTES = 'inbox.yaml';
+// `filed_to`: where an image went, as a path inside the client folder.
+const FILED_TO = (...parts) => parts.join('/');
 const inboxDir = (client) => layout.inbox(client);
 
 /** Saves an uploaded image into the inbox (and the media cache). */
@@ -20,15 +22,15 @@ export function addToInbox(client, { data, name, note }) {
   if (data.length > 40 * 1024 * 1024) throw new StudioError(`"${name}" is larger than 40 MB.`);
   const m = putMedia(data, mime);
   const dir = inboxDir(client);
-  fs.mkdirSync(dir, { recursive: true });
+  ensureDir(dir);
   const base = slugify(path.basename(name, path.extname(name))) || 'upload';
   let file = path.join(dir, `${base}${path.extname(name).toLowerCase()}`);
   for (let n = 2; fs.existsSync(file) && sha256(fs.readFileSync(file)) !== m.sha; n++) file = path.join(dir, `${base}-${n}${path.extname(name).toLowerCase()}`);
   if (!fs.existsSync(file)) fs.copyFileSync(m.file, file);
   if (note) {
-    const notes = readYaml(path.join(dir, NOTES), {}) ?? {};
+    const notes = readYaml(layout.inboxNotes(client), {}) ?? {};
     notes[path.basename(file)] = note;
-    writeYamlAtomic(path.join(dir, NOTES), notes);
+    writeYamlAtomic(layout.inboxNotes(client), notes);
   }
   return { client, file: path.basename(file), sha: m.sha, width: m.width ?? null, height: m.height ?? null };
 }
@@ -37,10 +39,10 @@ export function addToInbox(client, { data, name, note }) {
 export function listInbox(client) {
   const dir = inboxDir(client);
   if (!fs.existsSync(dir)) return [];
-  const notes = readYaml(path.join(dir, NOTES), {}) ?? {};
+  const notes = readYaml(layout.inboxNotes(client), {}) ?? {};
   return fs
     .readdirSync(dir)
-    .filter((n) => !n.startsWith('.') && n !== NOTES && /^image\//.test(mimeFromName(n) ?? ''))
+    .filter((n) => !n.startsWith('.') && n !== FILES.inboxNotes && /^image\//.test(mimeFromName(n) ?? ''))
     .sort()
     .map((n) => {
       const full = path.join(dir, n);
@@ -90,22 +92,22 @@ export async function fileInbox(client, items) {
         if (!it.product) throw new StudioError('Which product?');
         const { addProduct } = await import('./products.mjs');
         const r = await addProduct(client, { name: it.product, label_text: it.label_text, image: { sha: entry.sha }, style: it.style ?? 'packshot', source: 'upload' });
-        where = `products/${r.product}`;
+        where = FILED_TO(DIRS.products, r.product);
       } else if (it.as === 'reference' || it.as === 'logo') {
         appendItems(layout.references(client), [{ ...base, kind: it.as === 'logo' ? 'logo' : 'reference', name: it.title ?? entry.name, subject: it.subject ?? null, shots: tags.ok, take: it.take ?? entry.note ?? null }]);
-        where = it.as === 'logo' ? 'brand/logos' : 'library/references';
+        where = it.as === 'logo' ? FILED_TO(DIRS.brand, DIRS.logos) : FILED_TO(DIRS.library, DIRS.references);
       } else if (it.as === 'past_work') {
         appendItems(layout.pastWork(client), [{ ...base, name: it.title ?? entry.name, subject: it.subject ?? null, shots: tags.ok, take: it.take ?? entry.note ?? null }]);
-        where = 'library/past-work';
+        where = FILED_TO(DIRS.library, DIRS.pastWork);
       } else if (it.as === 'board') {
         if (!it.board) throw new StudioError('Which board?');
         const { saveMoodboard } = await import('./research.mjs');
         const r = await saveMoodboard({ client: client === SCRATCH ? undefined : client, name: it.board, items: [{ sha: entry.sha, title: it.title ?? entry.name, take: it.take ?? entry.note ?? undefined, shots: tags.ok, subject: it.subject, source: 'upload' }] });
-        where = `library/moodboards/${r.board}`;
+        where = FILED_TO(DIRS.library, DIRS.moodboards, r.board);
       } else if (it.as === 'deliverable') {
         if (!it.project || !it.deliverable) throw new StudioError('Which project and deliverable?');
         const p = ensureProject(client, it.project, { create: false });
-        const file = path.join(deliverableDir(client, p, it.deliverable, { create: true }), 'deliverable.yaml');
+        const file = layout.assetYaml(deliverableDir(client, p, it.deliverable, { create: true }));
         const d = readYaml(file, null) ?? { code: it.deliverable, status: 'not_started' };
         d.files ??= [];
         if (!d.files.some((f) => f.sha === entry.sha)) d.files.push({ sha: entry.sha, mime: base.mime, width: base.width, height: base.height, role: it.role ?? 'reference', name: it.title ?? entry.name, source: 'upload' });
@@ -119,7 +121,7 @@ export async function fileInbox(client, items) {
     }
   }
   // Drop notes for files that left the inbox.
-  const nfile = path.join(inboxDir(client), NOTES);
+  const nfile = layout.inboxNotes(client);
   if (fs.existsSync(nfile)) {
     const notes = readYaml(nfile, {}) ?? {};
     const left = new Set(listInbox(client).map((x) => x.name));

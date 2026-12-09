@@ -23,7 +23,7 @@ export const DECISIONS = { approve: 'approved', reject: 'rejected', select: 'sel
 export const STATUSES = ['new', 'selected', 'refine', 'submitted', 'approved', 'rejected'];
 
 export function writeGeneration(rec) {
-  const file = path.join(layout.generations(rec.client, rec.project), `${rec.id}.yaml`);
+  const file = layout.generation(rec.client, rec.project, rec.id);
   if (fs.existsSync(file)) throw new StudioError(`Record ${rec.id} already exists; records are never overwritten.`);
   writeYamlAtomic(file, rec);
   index.set(rec.id, file);
@@ -35,8 +35,15 @@ export function writeGeneration(rec) {
 // Records stay as written; a version made before `at` is read with its code mapped (the original is
 // kept as deliverable_was). Several renumbers apply in order.
 function renumbersFor(file) {
-  const dir = path.dirname(path.dirname(path.dirname(file))); // …/projects/<p>
-  return readYaml(path.join(dir, 'renumber.yaml'), {})?.renumbers ?? [];
+  const { client, project } = recordOwner(file);
+  return readYaml(layout.renumber(client, project), {})?.renumbers ?? [];
+}
+
+// A record's client and project, from where it sits (the shape of layout.generation):
+// …/clients/<client>/projects/<project>/_records/generations/<id>.yaml
+function recordOwner(file) {
+  const parts = file.split(path.sep);
+  return { client: parts[parts.length - 6], project: parts[parts.length - 4] };
 }
 
 export function applyRenumber(g, renumbers) {
@@ -85,10 +92,8 @@ export function listGenerations({ client, project, limit = 50, includeTests = tr
   scan();
   const out = [];
   for (const [, file] of index) {
-    // …/clients/<client>/projects/<project>/_records/generations/<id>.yaml
-    const rel = file.split(path.sep);
-    const c = rel[rel.length - 6];
-    const p = rel[rel.length - 4];
+    // Client and project from the path depth (layout.generation's shape; see recordOwner).
+    const { client: c, project: p } = recordOwner(file);
     if (client && c !== client) continue;
     if (project && p !== project) continue;
     const g = read(file);

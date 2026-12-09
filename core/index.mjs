@@ -5,7 +5,11 @@ import { readJsonl, readYaml, sha256 } from './fsutil.mjs';
 import { paths } from './paths.mjs';
 import { pickProvider } from './providers/index.mjs';
 import { frontmatter } from './skills.mjs';
-import { SCRATCH, clientDir, codeOf, isGroupFolder, layout, readClient } from './workspace.mjs';
+import { DIRS, FILES, cache } from './layout.mjs';
+import { SCRATCH, clientDir, codeOf, ensureDir, isGroupFolder, layout, readClient } from './workspace.mjs';
+
+// Folder paths inside a client folder, as chunksFor compares them ("/"-joined).
+const TOP = { notes: [DIRS.brand, DIRS.notes].join('/'), references: [DIRS.library, DIRS.references].join('/'), pastWork: [DIRS.library, DIRS.pastWork].join('/') };
 
 // The local search index (.cache/index.db). It is only a cache: every row comes from files in
 // clients/ (plus the cached Drive listing in .cache/drive/), so it can be deleted at any time and
@@ -45,7 +49,7 @@ create table if not exists vec (hash text not null, model text not null, v blob 
 `;
 
 export function openIndex() {
-  fs.mkdirSync(paths().cache, { recursive: true });
+  ensureDir(paths().cache);
   const db = new DatabaseSync(paths().index);
   db.exec('pragma journal_mode = wal; pragma synchronous = normal;');
   db.exec(SCHEMA);
@@ -71,24 +75,24 @@ const asText = (v) => (Array.isArray(v) ? v.join(', ') : v ?? '');
 function chunksFor(file, client) {
   const rel = path.relative(clientDir(client), file).split(path.sep);
   const name = path.basename(file);
-  const project = rel[0] === 'projects' ? rel[1] : null;
+  const project = rel[0] === DIRS.projects ? rel[1] : null;
   const out = [];
   const add = (c) => out.push({ project, tags: '', ref: null, ...c });
 
   const top = rel.slice(0, -1).join('/'); // folder path inside the client
-  if (top === 'brand' && name === 'brand.md') {
+  if (top === DIRS.brand && name === FILES.brand) {
     for (const s of sections(fs.readFileSync(file, 'utf8'), 'Brand')) add({ kind: 'brand', status: 'approved', ...s });
-  } else if (rel.length === 1 && name === 'client.yaml') {
+  } else if (rel.length === 1 && name === FILES.client) {
     const c = readYaml(file, {});
     add({ kind: 'client', status: 'source', title: c.name, body: [c.industry, c.description].filter(Boolean).join('\n') || c.name });
-  } else if (top === 'brand/notes' && name.endsWith('.md')) {
+  } else if (top === TOP.notes && name.endsWith('.md')) {
     const text = fs.readFileSync(file, 'utf8');
     const fm = frontmatter(text);
     const status = fm.status === 'approved' ? 'approved' : fm.status === 'unverified' ? 'unverified' : 'draft';
     for (const s of sections(text, fm.title ?? name.replace(/\.md$/, ''))) add({ kind: 'knowledge', status, tags: asText(fm.tags ?? fm.topic), ...s });
-  } else if ((rel[0] === 'products' && name === 'product.yaml') || top === 'library/references' || top === 'library/past-work') {
+  } else if ((rel[0] === DIRS.products && name === FILES.product) || top === TOP.references || top === TOP.pastWork) {
     if (!name.endsWith('.yaml')) return out;
-    const kind = rel[0] === 'products' ? 'product' : top === 'library/references' ? 'reference' : 'past_work';
+    const kind = rel[0] === DIRS.products ? 'product' : top === TOP.references ? 'reference' : 'past_work';
     const data = readYaml(file, {});
     const items = Array.isArray(data) ? data : data.items ?? [data];
     for (const it of items) {
@@ -101,7 +105,7 @@ function chunksFor(file, client) {
         ref: it.sha ?? it.cutouts?.[0]?.sha ?? it.drive_id ?? null,
       });
     }
-  } else if (rel[0] === 'library' && rel[1] === 'moodboards' && name.endsWith('.yaml')) {
+  } else if (rel[0] === DIRS.library && rel[1] === DIRS.moodboards && name.endsWith('.yaml')) {
     rel.splice(0, 1); // → moodboards/<board>/board.yaml
     const b = readYaml(file, {});
     add({ kind: 'research', status: 'unverified', title: b.name ?? rel[1], body: [b.for, b.notes].filter(Boolean).join('\n') || rel[1], tags: asText(b.tags) });
@@ -109,23 +113,23 @@ function chunksFor(file, client) {
     for (const i of b.items ?? []) {
       add({ kind: 'research', status: 'unverified', title: `${b.name ?? rel[1]} · ${i.title ?? 'reference'}`, body: [i.take, i.note, i.subject].filter(Boolean).join('\n') || (i.title ?? ''), tags: [...(i.shots ?? []).map((s) => s.replace(/[.-]/g, ' ')), ...(i.tags ?? [])].join(' '), ref: i.sha ?? i.url ?? null });
     }
-  } else if (rel[0] === 'library' && rel[1] === 'moodboards' && name.endsWith('.md')) {
+  } else if (rel[0] === DIRS.library && rel[1] === DIRS.moodboards && name.endsWith('.md')) {
     rel.splice(0, 1);
     for (const s of sections(fs.readFileSync(file, 'utf8'), rel[1])) add({ kind: 'research', status: 'unverified', ...s });
-  } else if (rel[0] === 'decks' && name === 'slides.md') {
+  } else if (rel[0] === DIRS.decks && name === FILES.slides) {
     for (const s of sections(fs.readFileSync(file, 'utf8'), rel[1])) add({ kind: 'deck_slide', status: 'source', ...s, tags: rel[1] });
-  } else if (rel[0] === 'decks' && name === 'comments.jsonl') {
+  } else if (rel[0] === DIRS.decks && name === FILES.comments) {
     for (const c of readJsonl(file)) add({ kind: 'deck_comment', status: 'unverified', title: `${c.author ?? 'Comment'}${c.slide ? ` · slide ${c.slide}` : ''}${c.resolved ? ' (resolved)' : ''}`, body: [c.quote && `“${c.quote}”`, c.body].filter(Boolean).join('\n'), tags: [rel[1], c.asset_code].filter(Boolean).join(' ') });
-  } else if (project && (name === 'brief.md' || rel.includes('concepts')) && name.endsWith('.md')) {
+  } else if (project && (name === FILES.brief || rel.includes(DIRS.concepts)) && name.endsWith('.md')) {
     // projects/<p>/brief.md, projects/<p>/<CODE-name>/brief.md, …/concepts/<c>.md
     // (older projects: one group folder deeper, e.g. projects/<p>/01 Working/<CODE-name>/brief.md)
     const sub = rel[2] && isGroupFolder(path.join(clientDir(client), ...rel.slice(0, 3))) ? 3 : 2;
-    const inDeliverable = rel.length >= sub + 2 && !rel[sub].startsWith('_') && rel[sub] !== 'concepts';
-    const code = inDeliverable ? readYaml(path.join(clientDir(client), ...rel.slice(0, sub + 1), 'deliverable.yaml'), {})?.code ?? codeOf(rel[sub]) : null;
-    const kind = rel.includes('concepts') ? 'concept' : inDeliverable ? 'deliverable' : 'brief';
+    const inDeliverable = rel.length >= sub + 2 && !rel[sub].startsWith('_') && rel[sub] !== DIRS.concepts;
+    const code = inDeliverable ? readYaml(layout.assetYaml(path.join(clientDir(client), ...rel.slice(0, sub + 1))), {})?.code ?? codeOf(rel[sub]) : null;
+    const kind = rel.includes(DIRS.concepts) ? 'concept' : inDeliverable ? 'deliverable' : 'brief';
     const label = kind === 'deliverable' ? code : kind === 'concept' ? [code, name.replace(/\.md$/, '')].filter(Boolean).join(' · ') : null;
     for (const s of sections(fs.readFileSync(file, 'utf8'), label ?? 'Brief')) add({ kind, status: 'source', ...s, title: label && s.title !== label ? `${label} · ${s.title}` : s.title, tags: label ?? '' });
-  } else if (project && rel[2] === '_records' && rel[3] === 'generations' && name.endsWith('.yaml')) {
+  } else if (project && rel[2] === DIRS.records && rel[3] === DIRS.generations && name.endsWith('.yaml')) {
     const g = readYaml(file, {});
     if (g.status === 'done' && !g.is_test) add({ kind: 'generation', status: 'draft', title: [g.deliverable, g.concept, `v${g.version}`].filter(Boolean).join(' · '), body: [g.instruction, g.prompt].filter(Boolean).join('\n'), ref: g.id, tags: g.model ?? '' });
   }
@@ -149,7 +153,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const driveFile = (client) => path.join(paths().cache, 'drive', `${client}.jsonl`);
+const driveFile = cache.driveIndex;
 
 /** Brings the index up to date with the files: only changed files are re-read. */
 export function refresh(db = openIndex()) {
@@ -345,7 +349,7 @@ export async function clientContext(clientSlug, { query, project, k = 10 } = {})
   const brand = fs.existsSync(brandFile) ? fs.readFileSync(brandFile, 'utf8') : null;
   const out = {
     client: { slug: c.slug, name: c.name, industry: c.industry ?? null, description: c.description ?? null, links: c.links ?? {}, defaults: c.defaults ?? {} },
-    brand: { status: 'approved', file: `clients/${clientSlug}/brand/brand.md`, text: brand },
+    brand: { status: 'approved', file: [DIRS.clients, clientSlug, DIRS.brand, FILES.brand].join('/'), text: brand },
     how_to_use: 'Follow "approved" items. Use "source" items as the client\'s own facts. Treat "draft" and "unverified" items as hints: say so if you rely on them.',
   };
   if (query) out.relevant = (await search(query, { client: clientSlug, project, k, statuses: ['source', 'draft', 'unverified', 'approved'] })).results.filter((r) => r.kind !== 'brand');

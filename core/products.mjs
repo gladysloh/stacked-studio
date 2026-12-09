@@ -15,12 +15,12 @@ export function listProducts(client) {
   // Single products in products/<p>/, groups (duos, line-ups) in products/_groups/<g>/.
   const at = (base, group) =>
     fs.existsSync(base)
-      ? fs.readdirSync(base).filter((n) => !n.startsWith('_') && fs.existsSync(path.join(base, n, 'product.yaml'))).sort().map((slug) => {
-          const p = readYaml(path.join(base, slug, 'product.yaml'), {});
+      ? fs.readdirSync(base).filter((n) => !n.startsWith('_') && fs.existsSync(layout.productYaml(path.join(base, n)))).sort().map((slug) => {
+          const p = readYaml(layout.productYaml(path.join(base, slug)), {});
           return { slug, name: p.name ?? slug, group, includes: p.includes ?? null, label_text: p.label_text ?? null, shape: p.shape ?? null, size: p.size ?? null, notes: p.notes ?? null, cutouts: (p.cutouts ?? []).map((c) => ({ ...c, file: mediaPath(c.sha) })) };
         })
       : [];
-  return [...at(dir(client), false), ...at(path.join(dir(client), '_groups'), true)];
+  return [...at(dir(client), false), ...at(layout.productGroups(client), true)];
 }
 
 export function findProduct(client, ref) {
@@ -38,7 +38,7 @@ export async function addProduct(client, { name, label_text, shape, size, notes,
   if (!name?.trim()) throw new StudioError('A product needs a name.');
   const slug = slugify(name);
   const existing = listProducts(client).find((x) => x.slug === slug);
-  const file = path.join(dir(client), existing?.group ? '_groups' : '', slug, 'product.yaml');
+  const file = layout.productYaml(existing?.group ? layout.productGroup(client, slug) : layout.product(client, slug));
   const p = readYaml(file, null) ?? { name: name.trim(), cutouts: [] };
   if (label_text) p.label_text = label_text;
   if (shape) p.shape = shape;

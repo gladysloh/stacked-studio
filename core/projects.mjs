@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonl, readYaml } from './fsutil.mjs';
 import { listGenerations, withReview } from './records.mjs';
-import { clientDir, deliverableDir, layout, listClients, listDeliverables, listProjects, projectDir } from './workspace.mjs';
+import { sameCode } from './layout.mjs';
+import { clientDir, deliverableDir, layout, listClients, listDeliverables, listProjects } from './workspace.mjs';
 import { listProducts } from './products.mjs';
 import { sectionFor } from './sections.mjs';
 
@@ -25,9 +26,9 @@ const deliverableDirs = (client, project) => listDeliverables(client, project).m
 
 function deliverableSummary(client, project, code, gens) {
   const dir = deliverableDir(client, project, code) ?? '';
-  const brief = fs.existsSync(path.join(dir, 'brief.md')) ? fs.readFileSync(path.join(dir, 'brief.md'), 'utf8') : '';
-  const meta = readYaml(path.join(dir, 'deliverable.yaml'), {}) ?? {};
-  const mine = gens.filter((g) => g.deliverable === code && g.status === 'done');
+  const brief = fs.existsSync(layout.assetBrief(dir)) ? fs.readFileSync(layout.assetBrief(dir), 'utf8') : '';
+  const meta = readYaml(layout.assetYaml(dir), {}) ?? {};
+  const mine = gens.filter((g) => sameCode(g.deliverable, code) && g.status === 'done');
   const outs = mine.flatMap((g) => withReview(g).outputs.map((o) => ({ ...o, id: g.id, created: g.created })));
   const approved = outs.filter((o) => o.status === 'approved');
   const counts = outs.reduce((c, o) => ((c[o.status] = (c[o.status] ?? 0) + 1), c), {});
@@ -83,9 +84,9 @@ export function clientPage(client) {
 }
 
 export function projectPage(client, project) {
-  const dir = projectDir(client, project);
   const meta = readYaml(layout.projectYaml(client, project), {}) ?? {};
-  const brief = fs.existsSync(path.join(dir, 'brief.md')) ? fs.readFileSync(path.join(dir, 'brief.md'), 'utf8') : null;
+  const briefFile = layout.projectBrief(client, project);
+  const brief = fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : null;
   const gens = listGenerations({ client, project, limit: 100_000 });
   const listed = listDeliverables(client, project);
   const deliverables = listed.map((d) => ({ ...deliverableSummary(client, project, d.code, gens), group: d.group }));
@@ -98,9 +99,9 @@ export function projectPage(client, project) {
 
 export function deliverablePage(client, project, code) {
   const dir = deliverableDir(client, project, code) ?? '';
-  const meta = readYaml(path.join(dir, 'deliverable.yaml'), {}) ?? {};
-  const brief = fs.existsSync(path.join(dir, 'brief.md')) ? fs.readFileSync(path.join(dir, 'brief.md'), 'utf8') : null;
-  const gens = listGenerations({ client, project, limit: 100_000 }).filter((g) => g.deliverable === code);
+  const meta = readYaml(layout.assetYaml(dir), {}) ?? {};
+  const brief = fs.existsSync(layout.assetBrief(dir)) ? fs.readFileSync(layout.assetBrief(dir), 'utf8') : null;
+  const gens = listGenerations({ client, project, limit: 100_000 }).filter((g) => sameCode(g.deliverable, code));
   // One entry per image history (its newest version), newest first.
   const latest = new Map();
   for (const g of gens) if (g.status === 'done' && !latest.has(g.root)) latest.set(g.root, g);
@@ -110,13 +111,14 @@ export function deliverablePage(client, project, code) {
   });
   const deckDir = layout.decks(client);
   const comments = fs.existsSync(deckDir)
-    ? fs.readdirSync(deckDir).flatMap((d) => readJsonl(path.join(deckDir, d, 'comments.jsonl')).filter((c) => c.asset_code === code).map((c) => ({ deck: d, author: c.author, body: c.body, resolved: Boolean(c.resolved), created: c.created ?? null })))
+    ? fs.readdirSync(deckDir).flatMap((d) => readJsonl(layout.deckComments(layout.deck(client, d))).filter((c) => sameCode(c.asset_code, code)).map((c) => ({ deck: d, author: c.author, body: c.body, resolved: Boolean(c.resolved), created: c.created ?? null })))
     : [];
   const roles = {};
   for (const f of meta.files ?? []) if (!f.blank) (roles[f.role === 'visual' ? 'earlier versions' : f.role ?? 'other'] ??= []).push(f.sha);
   const section = sectionFor(client, project, code);
   for (const im of section?.images ?? []) if (!im.blank) (roles[`${section.name} · ${im.role}`] ??= []).push(im.sha);
-  const concepts = fs.existsSync(path.join(dir, 'concepts')) ? fs.readdirSync(path.join(dir, 'concepts')).filter((n) => n.endsWith('.md')).map((n) => ({ file: n, text: fs.readFileSync(path.join(dir, 'concepts', n), 'utf8') })) : [];
+  const conceptsDir = layout.assetConcepts(dir);
+  const concepts = fs.existsSync(conceptsDir) ? fs.readdirSync(conceptsDir).filter((n) => n.endsWith('.md')).map((n) => ({ file: n, text: fs.readFileSync(path.join(conceptsDir, n), 'utf8') })) : [];
   // Every version (each output of each image), newest first, for reviewing on the asset page.
   const versions = gens
     .filter((g) => g.status === 'done' && !g.is_test)
@@ -126,7 +128,7 @@ export function deliverablePage(client, project, code) {
     })
     .sort((a, b) => String(b.created).localeCompare(String(a.created)) || a.output - b.output);
   const counts = versions.reduce((c, v) => ((c[v.status] = (c[v.status] ?? 0) + 1), c), {});
-  const proj = readYaml(path.join(clientDir(client), 'projects', project, 'project.yaml'), {}) ?? {};
+  const proj = readYaml(layout.projectYaml(client, project), {}) ?? {};
   const decks = { draft: proj.links?.review_deck?.url ?? null, team: proj.links?.team_review?.url ?? null };
   const review_notes = (meta.review_notes ?? []).map((n, index) => ({ index, ...n, done: Boolean(n.done) }));
   const sum = deliverableSummary(client, project, code, gens);

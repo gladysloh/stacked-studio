@@ -33,7 +33,7 @@ export function paths(ws = workspaceRoot(), user = userHome()) {
   const cache = path.join(ws, '.cache');
   return {
     workspace: ws,
-    clients: path.join(ws, 'clients'),
+    clients: path.join(ws, 'clients'), // layout-ok: the workspace root, below layout.mjs
     team: path.join(ws, 'team'),
     teamConfig: path.join(ws, 'team', 'team.yaml'),
     cache,

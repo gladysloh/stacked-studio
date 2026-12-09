@@ -4,7 +4,8 @@ import { StudioError } from './errors.mjs';
 import { readYaml } from './fsutil.mjs';
 import { mediaPath } from './media.mjs';
 import { paths, repoRoot } from './paths.mjs';
-import { layout, listDeliverables, listProjects } from './workspace.mjs';
+import { DIRS, rel } from './layout.mjs';
+import { clientDir, layout, listDeliverables, listProjects } from './workspace.mjs';
 
 // The shot library (shots/*.yaml, public): angles, placements, poses, hands, lighting,
 // surfaces, motion and framing, each with prompt wording, pitfalls and search terms. Examples are
@@ -73,18 +74,18 @@ export function examples(ids) {
   const root = paths().clients;
   if (!fs.existsSync(root)) return out;
   for (const client of fs.readdirSync(root)) {
-    const cdir = path.join(root, client);
+    const cdir = clientDir(client);
     if (client.startsWith('.') || !fs.statSync(cdir).isDirectory()) continue;
     const files = [];
     const rdir = layout.boards(client);
-    if (fs.existsSync(rdir)) for (const b of fs.readdirSync(rdir)) files.push({ file: layout.board(client, b), where: `moodboards/${b}` });
-    files.push({ file: layout.references(client), where: 'references' }, { file: layout.pastWork(client), where: 'past-work' });
+    if (fs.existsSync(rdir)) for (const b of fs.readdirSync(rdir)) files.push({ file: layout.board(client, b), where: [DIRS.moodboards, b].join('/') });
+    files.push({ file: layout.references(client), where: DIRS.references }, { file: layout.pastWork(client), where: DIRS.pastWork });
     // Images inside deliverables (earlier versions, deck references) that have been tagged.
     for (const { slug: p } of listProjects(client)) {
       for (const d of listDeliverables(client, p)) {
-        for (const f of readYaml(path.join(d.dir, 'deliverable.yaml'), {})?.files ?? []) {
+        for (const f of readYaml(layout.assetYaml(d.dir), {})?.files ?? []) {
           const hits = (f.shots ?? []).filter((s) => want.has(s));
-          if (hits.length) out.push({ client, where: `projects/${p}/${d.rel}`, shots: f.shots, matched: hits, title: f.name ?? null, take: f.take ?? null, url: null, sha: f.sha, file: f.sha ? mediaPath(f.sha) : null });
+          if (hits.length) out.push({ client, where: [rel.project(p), d.rel].join('/'), shots: f.shots, matched: hits, title: f.name ?? null, take: f.take ?? null, url: null, sha: f.sha, file: f.sha ? mediaPath(f.sha) : null });
         }
       }
     }
