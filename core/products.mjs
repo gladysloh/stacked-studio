@@ -12,12 +12,13 @@ const dir = (client) => layout.products(client);
 
 export function listProducts(client) {
   if (client === SCRATCH || !fs.existsSync(dir(client))) return [];
-  // Single products in products/<p>/, groups (duos, line-ups) in products/_groups/<g>/.
-  const at = (base, group) =>
+  // Products and sets (duos, line-ups: kind: set, includes: [...]) both in products/<slug>/. Clients not yet
+  // migrated keep their sets in products/_groups/<g>/ (inFolder), read the same way.
+  const at = (base, inGroups) =>
     fs.existsSync(base)
       ? fs.readdirSync(base).filter((n) => !n.startsWith('_') && fs.existsSync(layout.productYaml(path.join(base, n)))).sort().map((slug) => {
           const p = readYaml(layout.productYaml(path.join(base, slug)), {});
-          return { slug, name: p.name ?? slug, group, includes: p.includes ?? null, label_text: p.label_text ?? null, shape: p.shape ?? null, size: p.size ?? null, notes: p.notes ?? null, cutouts: (p.cutouts ?? []).map((c) => ({ ...c, file: mediaPath(c.sha) })) };
+          return { slug, name: p.name ?? slug, kind: p.kind ?? (inGroups || p.includes ? 'set' : 'product'), group: inGroups || p.kind === 'set' || Boolean(p.includes), inGroups, includes: p.includes ?? null, label_text: p.label_text ?? null, shape: p.shape ?? null, size: p.size ?? null, notes: p.notes ?? null, cutouts: (p.cutouts ?? []).map((c) => ({ ...c, file: mediaPath(c.sha) })) };
         })
       : [];
   return [...at(dir(client), false), ...at(layout.productGroups(client), true)];
@@ -38,7 +39,7 @@ export async function addProduct(client, { name, label_text, shape, size, notes,
   if (!name?.trim()) throw new StudioError('A product needs a name.');
   const slug = slugify(name);
   const existing = listProducts(client).find((x) => x.slug === slug);
-  const file = layout.productYaml(existing?.group ? layout.productGroup(client, slug) : layout.product(client, slug));
+  const file = layout.productYaml(existing?.inGroups ? layout.productGroup(client, slug) : layout.product(client, slug));
   const p = readYaml(file, null) ?? { name: name.trim(), cutouts: [] };
   if (label_text) p.label_text = label_text;
   if (shape) p.shape = shape;

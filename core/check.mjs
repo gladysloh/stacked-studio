@@ -120,7 +120,8 @@ export function checkClient(client, { fix = false } = {}) {
     const orphans = new Map();
     for (const g of listGenerations({ client, project: p.slug, limit: 1_000_000, includeTests: false })) {
       if (g.status !== 'done') continue;
-      const key = g.deliverable ?? '(none)';
+      if (!g.deliverable) continue; // made before every image had an asset: still in History, nothing to fix
+      const key = g.deliverable;
       if (g.deliverable && deliverableDir(client, p.slug, g.deliverable)) continue;
       orphans.set(key, (orphans.get(key) ?? 0) + 1);
     }

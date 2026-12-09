@@ -221,7 +221,8 @@ export const rel = {
   pastWork: (subject, name) => j(DIRS.library, DIRS.pastWork, subject, name),
   board: (slug, name) => j(DIRS.library, DIRS.moodboards, slug, name),
   project: (p) => j(DIRS.projects, p),
-  sectionRef: (p, section, name) => j(DIRS.projects, p, DIRS.references, section, name),
+  sectionRef: (p, section, name) => j(DIRS.projects, p, DIRS.references, section, name), // projects not yet migrated
+  conceptRef: (p, slug, name) => j(DIRS.projects, p, DIRS.concepts, slug, DIRS.references, name),
   /** An asset's (or, with no asset folder, the project's) readable files. `assetRel` is the asset folder inside the project, or null. */
   assetRef: (p, assetRel, name) => j(DIRS.projects, p, assetRel, DIRS.references, name),
   deckVisual: (p, assetRel, name) => j(DIRS.projects, p, assetRel, DIRS.versions, name),

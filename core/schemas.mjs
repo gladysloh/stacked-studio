@@ -68,6 +68,8 @@ export const ProductSchema = z
     name: z.string().min(1),
     label_text: z.union([z.string(), z.array(z.string())]).optional(),
     shape: z.string().optional(),
+    kind: z.enum(['product', 'set']).optional(),
+    includes: z.array(z.string()).optional(),
     cutouts: z.array(z.object({ sha: z.string() }).passthrough()).optional(),
   })
   .passthrough();

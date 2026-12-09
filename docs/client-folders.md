@@ -13,11 +13,10 @@ clients/<client>/
 │   ├── logos/
 │   └── assets/                Other brand material: patterns, textures, fabric swatches
 ├── products/                  Shared by every project
-│   ├── <product>/
-│   │   ├── product.yaml       Exact name, label text, the locked description, real size (model_3d.size_mm)
+│   ├── <product>/             One folder per product, or per set (duo, trio, line-up)
+│   │   ├── product.yaml       Exact name, label text, the locked description, real size (model_3d.size_mm); a set has kind: set and includes: [products]
 │   │   ├── photos/  cutouts/  Packshots to use as product inputs
 │   │   └── 3d/                The product's 3D model (see "3D work")
-│   └── _groups/<group>/       Duos, trios, line-ups: shots with several products together
 ├── library/                   Shared by every project
 │   ├── references/<subject>/  Other people's images to learn from, sorted by subject and tagged (angle, light, layout…)
 │   ├── past-work/             The client's own finished campaigns
@@ -28,14 +27,12 @@ clients/<client>/
 └── projects/<project>/        One per brief, e.g. summer-launch
     ├── project.yaml           Name, deck links, `groups` (the deck's asset groups, in order), `code_prefix` for new asset codes
     ├── brief.md               The project brief
-    ├── concepts/<concept>/    An idea several assets share (a deck section, or a direction you explored)
+    ├── concepts/<concept>/    An idea several assets share: each deck section (source: deck), or a direction you explored
     │   ├── concept.yaml       name, status (proposed, chosen, dropped), idea, source (deck, studio, person), assets, refs
     │   ├── concept.md         The full write-up, when there is one
     │   ├── references/        Its mood and overview images
     │   └── video/             Treatment and shot list, when the concept is a film
-    ├── sections.yaml          The deck's sections (the review deck still reads it; each section is also a concept)
     ├── renumber.yaml          When the working deck renumbered its assets
-    ├── references/<section>/  Mood images shared by a deck section
     ├── directions/  looks/    Creative directions and looks shared by several assets
     ├── progress/YYYY-MM-DD.md The day's working log
     ├── NN <group>/<CODE>-<name>/  One asset, in its group folder, e.g. 01 Working/ABC001-night-serum-hero

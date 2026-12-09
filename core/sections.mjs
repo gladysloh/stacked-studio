@@ -1,16 +1,23 @@
 import fs from 'node:fs';
 import { readYaml, slugify, writeYamlAtomic } from './fsutil.mjs';
-import { layout, listDeliverables } from './workspace.mjs';
+import { writeMeta } from './schemas.mjs';
+import { ensureConcept, layout, listConcepts, listDeliverables } from './workspace.mjs';
 
-// Sections: a deck groups deliverables under a title ("HERO SERIES") with shared mood and overview
-// slides. Those images belong to the section, not to each deliverable, so they're stored once in
-// projects/<p>/sections.yaml and shown with every deliverable in the section. Readable copies go in
-// projects/<p>/references/<section>/.
+// Sections: a deck groups assets under a title ("HERO SERIES") with shared mood and overview slides.
+// Each section is a concept (projects/<p>/concepts/<slug>/concept.yaml, source: deck): its assets are
+// the section's codes and its refs the shared images, stored once and shown with every asset in it.
+// Readable copies go in concepts/<slug>/references/. Projects not yet migrated still have the older
+// sections.yaml, read until the next deck import or `studio migrate` turns it into concepts.
 
-const file = (client, project) => layout.sections(client, project);
+const legacyFile = (client, project) => layout.sections(client, project);
 
+/** The project's deck sections: [{ name, slug, codes, images }]. */
 export function readSections(client, project) {
-  return readYaml(file(client, project), {})?.sections ?? [];
+  const all = listConcepts(client, project).filter((c) => c.source === 'deck');
+  // A section the deck no longer has keeps its concept, emptied; it's no longer a section.
+  const deck = all.filter((c) => (c.assets ?? []).length || (c.refs ?? []).length);
+  if (all.length) return deck.map((c) => ({ name: c.name, slug: c.slug, codes: c.assets ?? [], images: c.refs ?? [] }));
+  return readYaml(legacyFile(client, project), {})?.sections ?? [];
 }
 
 /** The section a deliverable belongs to, with its images. */
@@ -25,7 +32,8 @@ export function sectionFor(client, project, code) {
 export function saveSections(client, project, images, source) {
   // Replace what this source added before: its images go, and a section left without images keeps
   // only the deliverables named by the new images (or disappears).
-  const existing = readSections(client, project)
+  const before = readSections(client, project);
+  const existing = before
     .map((s) => {
       const kept = (s.images ?? []).filter((i) => i.source !== source);
       return { ...s, images: kept, codes: kept.length === (s.images ?? []).length ? s.codes ?? [] : [] };
@@ -39,18 +47,36 @@ export function saveSections(client, project, images, source) {
     byName.set(im.section, sec);
   }
   const sections = [...byName.values()].filter((s) => s.images.length);
-  writeYamlAtomic(file(client, project), { sections });
-  // Each deliverable records its section.
+  writeDeckConcepts(client, project, sections, before);
+  return sections.length;
+}
+
+/** Writes sections as deck concepts, links each asset to its own, and retires sections.yaml. */
+export function writeDeckConcepts(client, project, sections, before = readSections(client, project)) {
+  const slugs = new Map();
+  for (const sec of sections) {
+    const slug = ensureConcept(client, project, sec.name, { status: 'chosen', source: 'deck' });
+    const f = layout.conceptYaml(layout.concept(client, project, slug));
+    writeMeta('concept', f, { ...readYaml(f, {}), assets: [...new Set((sec.codes ?? []).map((c) => String(c).toUpperCase()))], refs: sec.images ?? [] });
+    slugs.set(sec.name, slug);
+  }
+  // A deck section that's gone keeps its concept (it may hold work) but no longer its deck images.
+  for (const old of before) {
+    if (slugs.has(old.name) || !old.slug) continue;
+    const f = layout.conceptYaml(layout.concept(client, project, old.slug));
+    writeMeta('concept', f, { ...readYaml(f, {}), assets: [], refs: [] });
+  }
   for (const d of listDeliverables(client, project)) {
-    const sec = sections.find((s) => s.codes.includes(d.code));
+    const sec = sections.find((s) => (s.codes ?? []).some((c) => String(c).toUpperCase() === d.code.toUpperCase()));
     const y = layout.assetYaml(d.dir);
     const meta = readYaml(y, {}) ?? {};
-    if ((meta.section ?? null) === (sec?.name ?? null)) continue;
-    if (sec) meta.section = sec.name;
-    else delete meta.section;
-    writeYamlAtomic(y, meta);
+    const next = { ...meta };
+    if (sec) next.section = sec.name;
+    else delete next.section;
+    if (sec && !next.concept) next.concept = slugs.get(sec.name);
+    if (JSON.stringify(next) !== JSON.stringify(meta)) writeYamlAtomic(y, next);
   }
-  return sections.length;
+  if (fs.existsSync(legacyFile(client, project))) fs.rmSync(legacyFile(client, project));
 }
 
 /** Deck slide titles from decks/<deck>/slides.md: slide number → title. */

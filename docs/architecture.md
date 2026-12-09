@@ -2,7 +2,7 @@
 
 How stacked-studio stores everything on disk, and the rules the core follows to create, reuse, version and check folders. People never need to make a folder by hand: the studio creates each one the first time it's needed. Every tool, agent and app uses the same rules, because they live in the core, not in skills.
 
-> **Status:** phases 1–5 are built and the existing clients are migrated. The day-to-day layout is in [client-folders.md](client-folders.md). Still to do: product groups → sets, deck visuals → v0, and the review deck reading concepts instead of `sections.yaml`.
+> **Status:** phases 1–5 are built and the existing clients are migrated. The day-to-day layout is in [client-folders.md](client-folders.md). Deck sections are concepts (the review deck reads them), and product groups are sets in `products/`. Not done, on purpose: deck visuals stay `versions/deck-NN` (an asset can have several, and version file names are kept as they are), and `directions/` and `looks/` are still separate files.
 
 ## Principles
 

@@ -38,6 +38,11 @@ test('migrate: dry run changes nothing; apply backs up, then ids, concepts, work
   const mood = importFile(pngFile(t.dir, 'm.png', [6, 6, 6]));
   writeYamlAtomic(ws.layout.sections(c, p), { sections: [{ name: 'GOLD SERIES', codes: ['ABC001', 'ABC099'], images: [{ sha: mood.sha, role: 'mood' }] }] });
 
+  const set = ws.layout.productGroup(c, 'duo');
+  fs.mkdirSync(path.join(set, '3d'), { recursive: true });
+  writeYamlAtomic(ws.layout.productYaml(set), { name: 'Duo', includes: ['serum', 'cream'] });
+  fs.writeFileSync(path.join(set, '3d', 'duo.blend'), 'x');
+
   const dry = migrateClient(c);
   assert.equal(dry.applied, false);
   assert.ok(fs.existsSync(mine) && fs.existsSync(path.join(a, 'experiments')) && fs.existsSync(path.join(a, 'scene.blend1')));
@@ -58,6 +63,11 @@ test('migrate: dry run changes nothing; apply backs up, then ids, concepts, work
   assert.ok(fs.existsSync(path.join(a, 'work', 'references', 'round-2', 'comp.png')) && !fs.existsSync(mine));
   assert.equal(fs.existsSync(path.join(a, 'scene.blend1')), false);
   assert.equal(readYaml(ws.layout.clientYaml(c)).readable, 'one_home');
+  const moved = ws.layout.product(c, 'duo');
+  assert.ok(fs.existsSync(path.join(moved, '3d', 'duo.blend')) && !fs.existsSync(ws.layout.productGroups(c)));
+  assert.equal(readYaml(ws.layout.productYaml(moved)).kind, 'set');
+  const { listProducts } = await import('../core/products.mjs');
+  assert.deepEqual(listProducts(c).map((x) => [x.slug, x.kind]), [['duo', 'set']]);
 
   // Running it again finds nothing more to do.
   const again = migrateClient(c);

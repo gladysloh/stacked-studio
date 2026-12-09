@@ -51,7 +51,7 @@ export function desiredTree(client, { oneHome: forceOneHome } = {}) {
     for (const c of p.cutouts ?? []) {
       const kind = c.kind === 'cutout' ? 'cutout' : 'photo';
       counts[kind] = (counts[kind] ?? 0) + 1;
-      put(relPath.productFile(p.slug, kind, `${p.slug}-${two(counts[kind])}`, { group: Boolean(p.group) }), c.sha, c.mime, TIER.product);
+      put(relPath.productFile(p.slug, kind, `${p.slug}-${two(counts[kind])}`, { group: Boolean(p.inGroups) }), c.sha, c.mime, TIER.product);
     }
   }
 
@@ -95,7 +95,7 @@ export function desiredTree(client, { oneHome: forceOneHome } = {}) {
       const counts = {};
       for (const im of sec.images ?? []) {
         counts[im.role] = (counts[im.role] ?? 0) + 1;
-        put(relPath.sectionRef(p.slug, sectionSlug(sec.name), `${im.role}-${two(counts[im.role])}`), im.sha, im.mime, TIER.section);
+        put(sec.slug ? relPath.conceptRef(p.slug, sec.slug, `${im.role}-${two(counts[im.role])}`) : relPath.sectionRef(p.slug, sectionSlug(sec.name), `${im.role}-${two(counts[im.role])}`), im.sha, im.mime, TIER.section);
       }
     }
     const folderFor = new Map(deliverables.map((d) => [d.code.toLowerCase(), d.rel]));

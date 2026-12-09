@@ -5,10 +5,10 @@ import { StudioError } from './errors.mjs';
 import { hashFile, readJson, readYaml, writeJsonAtomic } from './fsutil.mjs';
 import { importFile } from './media.mjs';
 import { desiredTree, organiseClient } from './organise.mjs';
-import { readSections } from './sections.mjs';
+import { writeDeckConcepts } from './sections.mjs';
 import { writeMeta } from './schemas.mjs';
 import { DIRS } from './layout.mjs';
-import { SCRATCH, clientDir, ensureConcept, ensureDir, findConcept, layout, listDeliverables, listProjects } from './workspace.mjs';
+import { SCRATCH, clientDir, ensureDir, findConcept, layout, listDeliverables, listProjects } from './workspace.mjs';
 
 // Phase 4 of docs/architecture.md: brings a client folder made before the architecture in line with it.
 // Dry run by default: it lists every change. With apply, it first makes a backup (a clone of the client
@@ -130,33 +130,24 @@ export function migrateClient(client, { apply = false } = {}) {
       if (changed && apply) writeMeta('asset', file, meta);
     }
 
-    // 2. Deck sections → concepts, and each asset's concept link.
+    // 2. Deck sections (sections.yaml) → concepts, and each asset's concept link.
     // The deck can repeat a section (two overview slides with the same assets): one concept, named by the first.
-    const merged = new Map();
-    for (const sec of readSections(client, p.slug)) {
-      const key = [...new Set((sec.codes ?? []).map((c) => String(c).toUpperCase()))].sort().join(',') || sec.name;
-      const m = merged.get(key);
-      if (m) {
-        m.images = [...(m.images ?? []), ...(sec.images ?? [])];
-        m.also = [...(m.also ?? []), sec.name];
-      } else merged.set(key, { ...sec });
-    }
-    for (const sec of merged.values()) {
-      const codes = (sec.codes ?? []).map((c) => String(c).toUpperCase());
-      const found = codes.filter((c) => byCode.has(c));
-      const refs = [...new Map((sec.images ?? []).filter((im) => im.sha).map((im) => [im.sha, { sha: im.sha, role: im.role ?? 'mood' }])).values()];
-      const exists = findConcept(client, p.slug, sec.name);
-      steps.concepts.push({ project: p.slug, concept: sec.name, ...(sec.also ? { merged: sec.also } : {}), assets: found.length, refs: refs.length, ...(codes.length > found.length ? { no_folder: codes.filter((c) => !byCode.has(c)) } : {}), ...(exists ? { exists: true } : {}) });
-      if (!apply) continue;
-      const slug = ensureConcept(client, p.slug, sec.name, { status: 'chosen', source: 'deck' });
-      const cfile = layout.conceptYaml(layout.concept(client, p.slug, slug));
-      const c = readYaml(cfile, {});
-      writeMeta('concept', cfile, { ...c, assets: [...new Set([...(c.assets ?? []), ...found])], refs: [...new Map([...(c.refs ?? []), ...refs].map((x) => [x.sha, x])).values()] });
-      for (const code of found) {
-        const file = layout.assetYaml(byCode.get(code).dir);
-        const meta = readYaml(file, {});
-        if (!meta.concept) writeMeta('asset', file, { ...meta, concept: slug });
+    if (fs.existsSync(layout.sections(client, p.slug))) {
+      const merged = new Map();
+      for (const sec of readYaml(layout.sections(client, p.slug), {})?.sections ?? []) {
+        const key = [...new Set((sec.codes ?? []).map((c) => String(c).toUpperCase()))].sort().join(',') || sec.name;
+        const m = merged.get(key);
+        if (m) {
+          m.images = [...(m.images ?? []), ...(sec.images ?? [])];
+          m.also = [...(m.also ?? []), sec.name];
+        } else merged.set(key, { ...sec, images: [...(sec.images ?? [])] });
       }
+      const sections = [...merged.values()].map((sec) => ({ ...sec, all: (sec.codes ?? []).map((c) => String(c).toUpperCase()), codes: (sec.codes ?? []).map((c) => String(c).toUpperCase()).filter((c) => byCode.has(c)), images: [...new Map(sec.images.filter((im) => im.sha).map((im) => [`${im.sha}|${im.role}`, im])).values()] }));
+      for (const sec of sections) {
+        const { all } = sec;
+        steps.concepts.push({ project: p.slug, concept: sec.name, ...(sec.also ? { merged: sec.also } : {}), assets: sec.codes.length, refs: sec.images.length, ...(all.length > sec.codes.length ? { no_folder: all.filter((c) => !byCode.has(c)) } : {}), ...(findConcept(client, p.slug, sec.name) ? { exists: true } : {}) });
+      }
+      if (apply) writeDeckConcepts(client, p.slug, sections.map(({ all, also, ...sec }) => sec), []);
     }
 
     for (const d of assets) {
@@ -189,6 +180,28 @@ export function migrateClient(client, { apply = false } = {}) {
     }
   }
 
+  // 5a. Product groups → sets: products/_groups/<g>/ → products/<g>/ with kind: set. The whole folder moves,
+  // so a set's 3d/ keeps working. A name that's already a product stays where it is.
+  steps.sets = [];
+  const groupsDir = layout.productGroups(client);
+  if (fs.existsSync(groupsDir)) {
+    for (const g of fs.readdirSync(groupsDir)) {
+      const from = path.join(groupsDir, g);
+      if (g.startsWith('.') || !fs.statSync(from).isDirectory()) continue;
+      const to = layout.product(client, g);
+      if (fs.existsSync(to)) {
+        steps.sets.push({ set: g, skipped: 'a product with this name exists' });
+        continue;
+      }
+      steps.sets.push({ set: g, from: rel(from), to: rel(to) });
+      if (!apply) continue;
+      fs.renameSync(from, to);
+      const y = layout.productYaml(to);
+      if (fs.existsSync(y)) writeMeta('product', y, { ...readYaml(y, {}), kind: 'set' });
+    }
+    if (apply && !fs.readdirSync(groupsDir).some((n) => !n.startsWith('.'))) fs.rmSync(groupsDir, { recursive: true, force: true });
+  }
+
   // 5. Leftovers.
   for (const f of walkFiles(root)) {
     if (!JUNK(path.basename(f)) || rel(f).split('/').includes(DIRS.threeD)) continue; // 3d/ is the person's (Blender may be open)
@@ -213,6 +226,7 @@ export function migrateClient(client, { apply = false } = {}) {
       refs_to_ids: steps.refs.length,
       concepts: steps.concepts.length,
       experiments_to_work: steps.work.length,
+      product_groups_to_sets: steps.sets.filter((x) => !x.skipped).length,
       hand_files_to_work: steps.hand_files.length,
       leftovers_removed: steps.junk.length,
       readable_copies: { before: copiesBefore, after: copiesAfter },
@@ -221,7 +235,7 @@ export function migrateClient(client, { apply = false } = {}) {
       kept_because_your_file_is_there: organised.skipped_existing.length,
     },
     steps,
-    left_alone: { records: '_records/ untouched', '3d': 'asset and product 3d/ untouched', sections: 'sections.yaml kept: the deck still reads it', products: 'products and product groups untouched' },
+    left_alone: { records: '_records/ untouched', '3d': 'asset and product 3d/ untouched', sections: 'sections.yaml kept: the deck still reads it', products: 'products untouched (product groups move to products/ as sets)' },
   };
   if (apply) writeJsonAtomic(path.join(backup, 'migration-report.json'), out);
   return out;
@@ -235,6 +249,7 @@ export function renderMigration(r) {
     `  Record pointers updated (deck board refs → image ids, prompt files → work/): ${s.refs_to_ids}`,
     `  Deck sections that become concepts: ${s.concepts} (${r.steps.concepts.map((c) => `${c.concept} · ${c.assets} assets${c.merged ? ` (+ ${c.merged.join(', ')})` : ''}`).join('; ')})`,
     `  experiments/ folders renamed to work/: ${s.experiments_to_work}`,
+    `  Product groups moved to products/ as sets: ${s.product_groups_to_sets}${r.steps.sets.some((x) => x.skipped) ? ` (kept: ${r.steps.sets.filter((x) => x.skipped).map((x) => x.set).join(', ')})` : ''}`,
     `  Your files moved out of studio folders into work/: ${s.hand_files_to_work}`,
     `  Leftover files removed: ${s.leftovers_removed}`,
     `  Readable copies: ${s.readable_copies.before} → ${s.readable_copies.after}${r.applied ? ` (${s.copies_removed} removed, ${s.copies_placed} placed)` : ''}`,

@@ -59,8 +59,8 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 The layout and what each folder is for: `docs/client-folders.md`. The rules behind it: `docs/architecture.md`. In short:
 
 ```
-clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/{<p>/{product.yaml, photos/, cutouts/, 3d/}, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
-clients/<client>/projects/<project>/project.yaml, brief.md, concepts/<concept>/concept.yaml, sections.yaml, progress/, _archive/, _records/
+clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/<product or set>/{product.yaml, photos/, cutouts/, 3d/}, library/{references, past-work, moodboards}, decks/, inbox/
+clients/<client>/projects/<project>/project.yaml, brief.md, concepts/<concept>/{concept.yaml, references/} (deck sections are concepts), directions/, looks/, progress/, _archive/, _records/
 clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/asset.yaml, brief.md, direction.yaml, references/, versions/, final/, 3d/, work/
 ```
 
