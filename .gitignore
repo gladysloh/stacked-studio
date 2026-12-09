@@ -42,3 +42,6 @@ __pycache__/
 
 # Higgsfield example: saved video links (generated output, not source).
 examples/higgsfield-seedance/videos.jsonl
+
+# Links to videos made by the examples (personal results).
+examples/**/videos.jsonl
