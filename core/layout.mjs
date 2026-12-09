@@ -77,6 +77,7 @@ export const DIRS = {
   stage: 'stage',
   video: 'video',
   work: 'work',
+  backups: 'backups',
 };
 
 /** Folders inside a project that are never assets. */
@@ -122,6 +123,8 @@ export const projectDir = (client, project) => path.join(clientDir(client), DIRS
 
 /** Paths inside a client folder. */
 export const layout = {
+  /** A dated copy of a client folder made before a migration (workspace backups/, gitignored). */
+  backup: (name) => path.join(paths().workspace, DIRS.backups, name),
   clientYaml: (c) => path.join(clientDir(c), FILES.client),
   organised: (c) => path.join(clientDir(c), FILES.organised),
   clientArchive: (c) => path.join(clientDir(c), DIRS.archive),
@@ -196,6 +199,7 @@ export const layout = {
   assetFinal: (assetDir) => path.join(assetDir, DIRS.final),
   assetConcepts: (assetDir) => path.join(assetDir, DIRS.concepts),
   assetExperiments: (assetDir) => path.join(assetDir, DIRS.experiments),
+  assetWork: (assetDir, ...sub) => path.join(assetDir, DIRS.work, ...sub),
   asset3d: (assetDir) => path.join(assetDir, DIRS.threeD),
   deliverable3d: (assetDir) => path.join(assetDir, DIRS.threeD), // old name, kept for callers
   scene: (assetDir) => path.join(assetDir, DIRS.threeD, FILES.scene),

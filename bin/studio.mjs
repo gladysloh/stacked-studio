@@ -36,6 +36,7 @@ function fail(err) {
 const HELP = `stacked-studio
 
   studio doctor [--json]                    check everything works
+  studio migrate <client> [--apply]         bring an older client folder in line with docs/architecture.md (dry run unless --apply; backs up first)
   studio check [client] [--fix] [--json]    check client folders against the layout; --fix applies only safe fixes
   studio keys set <gemini|fal> [--label L]  save an API key (typed at a hidden prompt)
   studio keys use <service> <name>          switch to a saved, named key (no pasting)
@@ -93,6 +94,15 @@ async function main() {
     case 'mcp': {
       const { startMcp } = await import('../core/mcp.mjs');
       return startMcp();
+    }
+
+    case 'migrate': {
+      const { migrateClient, renderMigration } = await import('../core/migrate.mjs');
+      const { resolveClient } = await import('../core/workspace.mjs');
+      if (!pos[0]) throw new Error('Which client? studio migrate <client> [--apply]');
+      const r = migrateClient(resolveClient(pos[0]), { apply: Boolean(opts.apply) });
+      out(opts.json ? r : renderMigration(r));
+      return;
     }
 
     case 'check': {

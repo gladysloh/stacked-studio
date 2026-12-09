@@ -124,7 +124,7 @@ export function checkClient(client, { fix = false } = {}) {
       if (g.deliverable && deliverableDir(client, p.slug, g.deliverable)) continue;
       orphans.set(key, (orphans.get(key) ?? 0) + 1);
     }
-    for (const [code, n] of orphans) add('orphan', pdir, `${n} image${n > 1 ? 's' : ''} ${code === '(none)' ? 'with no asset' : `for ${code}, which has no asset folder`}`, code === '(none)' ? 'File them into an asset with the folder migration' : `asset_new with code ${code}`);
+    for (const [code, n] of orphans) add('orphan', pdir, `${n} image${n > 1 ? 's' : ''} ${code === '(none)' ? 'with no asset' : `for ${code}, which has no asset folder`}`, code === '(none)' ? 'Made before every image had an asset: they stay in History and the project versions/ folder; nothing to do' : `asset_new with code ${code}`);
   }
 
   let fixed = null;

@@ -11,6 +11,8 @@ node_modules/
 /.cache/
 # Canonical image store (by hash). Private data, not a cache: never delete.
 /media/
+# Copies of client folders made before a folder migration.
+/backups/
 *.zip
 
 # Stray write probes and Blender autosave backups.
@@ -37,3 +39,6 @@ __pycache__/
 .claude/skills/
 .claude/settings.local.json
 .claude/agents/
+
+# Higgsfield example: saved video links (generated output, not source).
+examples/higgsfield-seedance/videos.jsonl

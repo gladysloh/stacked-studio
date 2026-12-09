@@ -33,7 +33,7 @@ export function placeCopy(src, dest) {
 }
 
 /** Every readable path the client should have: { rel: sha }. */
-export function desiredTree(client) {
+export function desiredTree(client, { oneHome: forceOneHome } = {}) {
   const want = new Map();
   // Every place that could show an image, with how strongly it owns it (lower wins). With one home per
   // image (client.yaml `readable: one_home`, the default for new clients; docs/architecture.md), only the
@@ -113,7 +113,7 @@ export function desiredTree(client) {
     }
   }
 
-  const keep = oneHome(client) ? homes(candidates) : null;
+  const keep = (forceOneHome ?? oneHome(client)) ? homes(candidates) : null;
   for (const c of candidates) {
     if (keep && !keep.has(c)) continue;
     let r = c.rel + ext(c.sha, c.mime);
@@ -147,13 +147,13 @@ function homes(candidates) {
 }
 
 /** Brings the readable tree in line with the records. Returns what changed. */
-export function organiseClient(client, { dryRun = false } = {}) {
+export function organiseClient(client, { dryRun = false, oneHome: forceOneHome } = {}) {
   const dir = clientDir(client);
   const manifestFile = layout.organised(client);
   const placed = readJson(manifestFile, {}) ?? {};
   // Asset folders follow their deck group first, so the readable copies land in the right place.
   const grouped = listProjects(client).map((p) => ({ project: p.slug, ...sortIntoGroupFolders(client, p.slug, { dryRun }) }));
-  const want = desiredTree(client);
+  const want = desiredTree(client, { oneHome: forceOneHome });
   const out = { client, placed: 0, kept: 0, removed: 0, skipped_existing: [], files: want.size, regrouped: grouped.flatMap((g) => g.moved.map((m) => ({ project: g.project, ...m }))), group_clashes: grouped.flatMap((g) => g.clashes.map((m) => ({ project: g.project, ...m }))) };
 
   for (const [rel, sha] of want) {

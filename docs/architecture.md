@@ -194,7 +194,7 @@ Each phase is approved before it starts.
    - Per-asset versions with `based_on`, and the unknown-code error.
    - `client_new`, `concept_new` and `asset_new`, and automatic assets.
 3. **One home per image** in `organise_folders`, plus `folders_check` / `studio check`. *(done: on for new clients (`client.yaml readable: one_home`); existing clients switch in phase 4, after their path references become image ids. `studio check` also runs in `studio doctor`; `test/check.test.mjs`.)*
-4. **Migrating existing clients.** A dry run with a report and a backup comes first. Then:
+4. **Migrating existing clients.** *(built: `studio migrate <client>` is a dry run; `--apply` clones the client to `backups/` first. Done so far: record pointers → image ids, deck sections → concepts, `experiments/` and your files in studio folders → `work/`, leftovers, one copy per image. Still to do: product groups → sets, deck-NN → v0.)* A dry run with a report and a backup comes first. Then:
    - sections, directions and looks become concepts;
    - product groups become sets;
    - experiments and prompts move to `work/`;

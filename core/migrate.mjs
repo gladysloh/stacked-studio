@@ -1,0 +1,229 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { StudioError } from './errors.mjs';
+import { hashFile, readJson, readYaml, writeJsonAtomic } from './fsutil.mjs';
+import { importFile } from './media.mjs';
+import { desiredTree, organiseClient } from './organise.mjs';
+import { readSections } from './sections.mjs';
+import { writeMeta } from './schemas.mjs';
+import { DIRS } from './layout.mjs';
+import { SCRATCH, clientDir, ensureConcept, ensureDir, findConcept, layout, listDeliverables, listProjects } from './workspace.mjs';
+
+// Phase 4 of docs/architecture.md: brings a client folder made before the architecture in line with it.
+// Dry run by default: it lists every change. With apply, it first makes a backup (a clone of the client
+// folder in backups/), then:
+//   1. path references on deck boards, rounds and review groups become image ids,
+//   2. each deck section becomes a concept (source: deck), and its assets link to it,
+//   3. an asset's experiments/ becomes work/,
+//   4. files the person added inside studio folders (references/, versions/, final/) move to work/,
+//   5. leftovers (.blend1, .DS_Store) go,
+//   6. the client switches to one readable copy per image, and organise_folders rebuilds the copies.
+// _records/, 3d/, products and media/ are never touched. Nothing is deleted except leftovers and
+// readable copies the studio placed itself.
+
+const SHA = /^[0-9a-f]{64}$/;
+const REF_LISTS = ['concept_board', 'rounds', 'review_groups'];
+const JUNK = (name) => name === '.DS_Store' || name.endsWith('.blend1');
+
+function walkFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkFiles(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+/** A free name in dir for a file (name, name-2, name-3 …). */
+function freeName(dir, name) {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  let n = 1;
+  let p = path.join(dir, name);
+  while (fs.existsSync(p)) p = path.join(dir, `${base}-${++n}${ext}`);
+  return p;
+}
+
+function moveFile(from, to) {
+  ensureDir(path.dirname(to));
+  fs.renameSync(from, to);
+}
+
+/** Lists (dry run) or applies the migration for one client. */
+export function migrateClient(client, { apply = false } = {}) {
+  if (client === SCRATCH) throw new StudioError('Scratch has no deck work to migrate.', 'studio check _scratch shows what to tidy there.');
+  const root = clientDir(client);
+  if (!fs.existsSync(layout.clientYaml(client))) throw new StudioError(`There's no client ${client}.`);
+  const rel = (p) => path.relative(root, p).split(path.sep).join('/');
+  const steps = { refs: [], concepts: [], work: [], hand_files: [], junk: [], missing_refs: [] };
+  const clientMeta = readYaml(layout.clientYaml(client), {});
+  const already = clientMeta.readable === 'one_home';
+
+  let backup = null;
+  if (apply) {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    backup = layout.backup(`${client}-${stamp}`);
+    ensureDir(path.dirname(backup));
+    // A clone on APFS: instant and takes no extra space until files change.
+    const r = process.platform === 'darwin' ? spawnSync('/bin/cp', ['-cR', root, backup]) : spawnSync('cp', ['-R', root, backup]);
+    if (r.status !== 0) throw new StudioError(`Couldn't back up ${client}: ${String(r.stderr || '').trim()}`, 'Nothing was changed.');
+  }
+
+  const placed = readJson(layout.organised(client), {}) ?? {};
+  const before = desiredTree(client);
+
+  for (const p of listProjects(client)) {
+    const assets = listDeliverables(client, p.slug);
+    const byCode = new Map(assets.map((d) => [d.code.toUpperCase(), d]));
+
+    // 1. Path references → image ids.
+    for (const d of assets) {
+      const file = layout.assetYaml(d.dir);
+      const meta = readYaml(file, null);
+      if (!meta) continue;
+      let changed = false;
+      for (const list of REF_LISTS) {
+        for (const entry of meta[list] ?? []) {
+          if (!Array.isArray(entry?.refs)) continue;
+          entry.refs = entry.refs.map((r) => {
+            if (SHA.test(String(r))) return r;
+            const f = path.isAbsolute(r) ? r : path.join(d.dir, r);
+            if (!fs.existsSync(f)) {
+              steps.missing_refs.push({ asset: d.code, ref: r });
+              return r;
+            }
+            const sha = apply ? importFile(f).sha : hashFile(f);
+            steps.refs.push({ asset: d.code, list, from: r, to: sha.slice(0, 12) });
+            changed = true;
+            return sha;
+          });
+        }
+      }
+      // A round that starts from a deck image names it by path: the deck reads an image id there too.
+      for (const r of meta.rounds ?? []) {
+        if (!r?.previous || SHA.test(String(r.previous)) || !/[./]/.test(String(r.previous))) continue;
+        const f = path.join(d.dir, String(r.previous));
+        if (!fs.existsSync(f)) continue;
+        const sha = apply ? importFile(f).sha : hashFile(f);
+        steps.refs.push({ asset: d.code, list: 'rounds.previous', from: r.previous, to: sha.slice(0, 12) });
+        r.previous = sha;
+        changed = true;
+      }
+      // A file's prompt_file points into experiments/, which becomes work/.
+      for (const x of meta.files ?? []) {
+        const pf = String(x.prompt_file ?? '');
+        if (!pf.startsWith(`${DIRS.experiments}/`)) continue;
+        x.prompt_file = `${DIRS.work}/${pf.slice(DIRS.experiments.length + 1)}`;
+        steps.refs.push({ asset: d.code, list: 'files.prompt_file', from: pf, to: x.prompt_file });
+        changed = true;
+      }
+      if (changed && apply) writeMeta('asset', file, meta);
+    }
+
+    // 2. Deck sections → concepts, and each asset's concept link.
+    for (const sec of readSections(client, p.slug)) {
+      const codes = (sec.codes ?? []).map((c) => String(c).toUpperCase());
+      const found = codes.filter((c) => byCode.has(c));
+      const refs = [...new Map((sec.images ?? []).filter((im) => im.sha).map((im) => [im.sha, { sha: im.sha, role: im.role ?? 'mood' }])).values()];
+      const exists = findConcept(client, p.slug, sec.name);
+      steps.concepts.push({ project: p.slug, concept: sec.name, assets: found.length, refs: refs.length, ...(codes.length > found.length ? { no_folder: codes.filter((c) => !byCode.has(c)) } : {}), ...(exists ? { exists: true } : {}) });
+      if (!apply) continue;
+      const slug = ensureConcept(client, p.slug, sec.name, { status: 'chosen', source: 'deck' });
+      const cfile = layout.conceptYaml(layout.concept(client, p.slug, slug));
+      const c = readYaml(cfile, {});
+      writeMeta('concept', cfile, { ...c, assets: [...new Set([...(c.assets ?? []), ...found])], refs: [...new Map([...(c.refs ?? []), ...refs].map((x) => [x.sha, x])).values()] });
+      for (const code of found) {
+        const file = layout.assetYaml(byCode.get(code).dir);
+        const meta = readYaml(file, {});
+        if (!meta.concept) writeMeta('asset', file, { ...meta, concept: slug });
+      }
+    }
+
+    for (const d of assets) {
+      // 3. experiments/ → work/.
+      const exp = layout.assetExperiments(d.dir);
+      if (fs.existsSync(exp)) {
+        const files = walkFiles(exp).filter((f) => !JUNK(path.basename(f)));
+        steps.work.push({ asset: d.code, from: rel(exp), to: rel(layout.assetWork(d.dir)), files: files.length });
+        if (apply) {
+          if (!fs.existsSync(layout.assetWork(d.dir))) fs.renameSync(exp, layout.assetWork(d.dir));
+          else {
+            for (const f of walkFiles(exp)) moveFile(f, freeName(path.dirname(layout.assetWork(d.dir, path.relative(exp, f))), path.basename(f)));
+            fs.rmSync(exp, { recursive: true, force: true });
+          }
+        }
+      }
+
+      // 4. The person's own files inside studio folders → work/<folder>/.
+      for (const [dir, sub] of [[layout.assetReferences(d.dir), 'references'], [layout.assetVersions(d.dir), 'versions'], [layout.assetFinal(d.dir), 'final']]) {
+        for (const f of walkFiles(dir)) {
+          const r = rel(f);
+          if (JUNK(path.basename(f))) continue;
+          const sha = hashFile(f);
+          if (placed[r] === sha || before.get(r) === sha) continue; // the studio's own copy
+          const to = path.join(layout.assetWork(d.dir, sub), path.relative(dir, f));
+          steps.hand_files.push({ asset: d.code, from: r, to: rel(to) });
+          if (apply) moveFile(f, freeName(path.dirname(to), path.basename(to)));
+        }
+      }
+    }
+  }
+
+  // 5. Leftovers.
+  for (const f of walkFiles(root)) {
+    if (!JUNK(path.basename(f))) continue;
+    steps.junk.push(rel(f));
+    if (apply) fs.rmSync(f, { force: true });
+  }
+
+  // 6. One readable copy per image.
+  const copiesBefore = before.size;
+  let organised;
+  if (apply) {
+    if (!already) writeMeta('client', layout.clientYaml(client), { ...readYaml(layout.clientYaml(client), {}), readable: 'one_home' });
+    organised = organiseClient(client);
+  } else organised = organiseClient(client, { dryRun: true, oneHome: true });
+  const copiesAfter = organised.files;
+
+  const out = {
+    client,
+    applied: apply,
+    ...(backup ? { backup: path.relative(path.dirname(path.dirname(backup)), backup) } : {}),
+    summary: {
+      refs_to_ids: steps.refs.length,
+      concepts: steps.concepts.length,
+      experiments_to_work: steps.work.length,
+      hand_files_to_work: steps.hand_files.length,
+      leftovers_removed: steps.junk.length,
+      readable_copies: { before: copiesBefore, after: copiesAfter },
+      copies_placed: organised.placed,
+      copies_removed: organised.removed,
+      kept_because_your_file_is_there: organised.skipped_existing.length,
+    },
+    steps,
+    left_alone: { records: '_records/ untouched', '3d': 'asset and product 3d/ untouched', sections: 'sections.yaml kept: the deck still reads it', products: 'products and product groups untouched' },
+  };
+  if (apply) writeJsonAtomic(path.join(backup, 'migration-report.json'), out);
+  return out;
+}
+
+/** Plain-words report for the terminal. */
+export function renderMigration(r) {
+  const s = r.summary;
+  const lines = [
+    `${r.applied ? 'Migrated' : 'Dry run (nothing changed)'}: ${r.client}${r.backup ? ` · backup in ${r.backup}` : ''}`,
+    `  Record pointers updated (deck board refs → image ids, prompt files → work/): ${s.refs_to_ids}`,
+    `  Deck sections that become concepts: ${s.concepts} (${r.steps.concepts.map((c) => `${c.concept} · ${c.assets} assets`).join('; ')})`,
+    `  experiments/ folders renamed to work/: ${s.experiments_to_work}`,
+    `  Your files moved out of studio folders into work/: ${s.hand_files_to_work}`,
+    `  Leftover files removed: ${s.leftovers_removed}`,
+    `  Readable copies: ${s.readable_copies.before} → ${s.readable_copies.after}${r.applied ? ` (${s.copies_removed} removed, ${s.copies_placed} placed)` : ''}`,
+  ];
+  if (s.kept_because_your_file_is_there) lines.push(`  Copies not placed because a file of yours is in the way: ${s.kept_because_your_file_is_there}`);
+  if (r.steps.missing_refs.length) lines.push(`  References that point at a missing file (left as they are): ${r.steps.missing_refs.map((m) => `${m.asset} ${m.ref}`).join(', ')}`);
+  for (const h of r.steps.hand_files) lines.push(`    ${h.from} → ${h.to}`);
+  for (const w of r.steps.work) lines.push(`    ${w.from} → ${w.to} (${w.files} files)`);
+  return lines.join('\n');
+}

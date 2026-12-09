@@ -61,7 +61,7 @@ The full layout and what each folder is for: `docs/client-folders.md` (current).
 ```
 clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/{<p>/{product.yaml, photos/, cutouts/, 3d/}, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
 clients/<client>/projects/<project>/project.yaml, brief.md, references/<section>/, directions/, looks/, progress/, _archive/, _records/
-clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/deliverable.yaml (code, group), brief.md, direction.yaml, references/, versions/, final/, concepts/, 3d/, experiments/
+clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/deliverable.yaml (code, group), brief.md, direction.yaml, references/, versions/, final/, concepts/, 3d/, work/ (your own files: trials, comps, prompts; the studio never writes there)
 ```
 
 - Briefs, brand rules, notes, concepts and moodboards are plain files: read and write them directly. Never edit `_records/` (records are never changed), and only add approvals through `review`.
