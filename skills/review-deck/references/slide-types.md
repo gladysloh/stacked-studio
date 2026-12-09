@@ -37,7 +37,7 @@ Before a pick, "Scene options" slides show the options lettered A, B, C.
 
 One slide per asset, with every direction side by side (the columns narrow as more are added). Scene options keep three per slide.
 
-## Round options: `rounds:` in deliverable.yaml
+## Round options: `rounds:` in asset.yaml
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ A1   SECTION · ROUND 4 · 1 OF 2             KEY MESSAGE   │
@@ -63,7 +63,7 @@ Three options per slide (`per_slide` on the round in project.yaml changes it); t
 │              │ COLOUR PALETTE ■… │                       │
 └──────────────┴───────────────────┴───────────────────────┘
 ```
-`current_prompt:` in deliverable.yaml keeps the prompt that made the working-deck visual (given by the person); `current_keywords:` (its key words, picked out by you) show under the creative idea in bold teal. With only a prompt, a shortened prompt shows instead. With no working-deck visual, a grey "Not in the working deck yet" box takes its place.
+`current_prompt:` in asset.yaml keeps the prompt that made the working-deck visual (given by the person); `current_keywords:` (its key words, picked out by you) show under the creative idea in bold teal. With only a prompt, a shortened prompt shows instead. With no working-deck visual, a grey "Not in the working deck yet" box takes its place.
 
 ## Versions grid (no shortlist)
 ```
@@ -90,9 +90,9 @@ Four per slide, one row, all the same height; more spill onto "2 of 3" slides. I
 │            │ note           note           note           │
 └──────────────────────────────────────────────────────────┘
 ```
-`review_groups: [{ name, versions, refs: [<sha> | "references/x.png"] }]` (up to three refs, stacked). The references sit on the left of every slide of that direction; three versions per slide on the right. Directions without `refs` keep the plain four-across grid.
+`review_groups: [{ name, versions, refs: [<sha> | "work/x.png"] }]` (up to three refs, stacked). The references sit on the left of every slide of that direction; three versions per slide on the right. Directions without `refs` keep the plain four-across grid.
 
-## Selected (shortlist): `selected:` in deliverable.yaml
+## Selected (shortlist): `selected:` in asset.yaml
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ A1   SECTION · DIRECTION                    KEY MESSAGE   │
@@ -107,7 +107,7 @@ Four per slide, one row, all the same height; more spill onto "2 of 3" slides. I
 ```
 Title defaults to "Selected"; `title:` overrides it (e.g. "Second option", "Not working"). With no `notes`, the latest open changes requested are shown.
 
-## Before / after: `compare:` in deliverable.yaml
+## Before / after: `compare:` in asset.yaml
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ A1   SECTION · NAME                         KEY MESSAGE   │

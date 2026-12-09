@@ -36,7 +36,7 @@ Per code:
 Wait. Edits come back per code: update only those items with `batch_save` (`id` + the changed items), show the changed prompts again, wait again. When the person approves, `batch_save` with `approve: true`.
 
 ## 4. Generate
-`image_batch` with the batch id (concurrency 3 by default). It makes every item, refreshes the local folders immediately, and starts the Drive upload and review-deck redraw (`redraw` = the batch's codes) in the background. When it's done, add each item's new versions to its `deliverable.yaml` `rounds` entry as `options`, with the reference it followed in `refs`, then `review_deck` (target draft, `redraw` = those codes), so each round slide shows the previous version, the reference and 3 options (`review-deck` skill, Revision rounds).
+`image_batch` with the batch id (concurrency 3 by default). It makes every item, refreshes the local folders immediately, and starts the Drive upload and review-deck redraw (`redraw` = the batch's codes) in the background. When it's done, add each item's new versions to its `asset.yaml` `rounds` entry as `options`, with the reference it followed in `refs`, then `review_deck` (target draft, `redraw` = those codes), so each round slide shows the previous version, the reference and 3 options (`review-deck` skill, Revision rounds).
 
 ## 5. Report
 Open every returned file. Per deliverable, one line: what worked, what didn't, and the comment check (✓/✗ per requested change, labels front-facing and readable). Then: done / failed (with the reason) / cost. Failed items: fix the cause, `batch_save` the item, approve, and `image_batch` again — only items not done run, and nothing is paid twice. Say when the Drive upload and deck redraw have finished (`batch_get` shows `background`).

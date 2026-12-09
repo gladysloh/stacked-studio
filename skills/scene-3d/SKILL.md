@@ -55,7 +55,7 @@ Two kinds of render:
 
 Preview at half size while iterating (`"preview": true`, ~15 s), then the full render:
 ```
-<blender> -b scene.blend --python py/blender/render.py -- '{"out": "<deliverable>/references/round-N/<CODE>-lookdev.png", "aspect": "4:5", "long_edge": 1340, "moves": {...}}'
+<blender> -b scene.blend --python py/blender/render.py -- '{"out": "<asset>/work/references/round-N/<CODE>-lookdev.png", "aspect": "4:5", "long_edge": 1340, "moves": {...}}'
 ```
 Moves save `<out>.blend` next to it, so the layout can be reproduced.
 

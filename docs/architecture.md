@@ -2,7 +2,7 @@
 
 How stacked-studio stores everything on disk, and the rules the core follows to create, reuse, version and check folders. People never need to make a folder by hand: the studio creates each one the first time it's needed. Every tool, agent and app uses the same rules, because they live in the core, not in skills.
 
-> **Status:** this is the target architecture. The current layout is described in [client-folders.md](client-folders.md) until the migration (phase 4 below) is done.
+> **Status:** phases 1–5 are built and the existing clients are migrated. The day-to-day layout is in [client-folders.md](client-folders.md). Still to do: product groups → sets, deck visuals → v0, and the review deck reading concepts instead of `sections.yaml`.
 
 ## Principles
 
@@ -200,4 +200,4 @@ Each phase is approved before it starts.
    - experiments and prompts move to `work/`;
    - deck copies become `v0`;
    - duplicate copies are removed.
-5. **Docs and skills.** `client-folders.md`, `AGENTS.md` and the skills describe this behaviour instead of instructing it, plus a first-run walkthrough.
+5. **Docs and skills.** *(done)* `client-folders.md`, `AGENTS.md` and the skills describe this behaviour instead of instructing it, plus a first-run walkthrough.

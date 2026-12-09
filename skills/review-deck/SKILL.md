@@ -9,7 +9,7 @@ metadata:
 
 # Review deck
 
-Each project has a review deck: a Google Slides file in the project's Drive folder (`06_Review Decks`), separate from the client's working deck. The studio draws it from files (records, `deliverable.yaml`, looks, `project.yaml`), so to change what a slide says you change those files and run `review_deck`, never edit the slides by hand.
+Each project has a review deck: a Google Slides file in the project's Drive folder (`06_Review Decks`), separate from the client's working deck. The studio draws it from files (records, `asset.yaml`, looks, `project.yaml`), so to change what a slide says you change those files and run `review_deck`, never edit the slides by hand.
 
 The look is one plain template drawn by `core/decks/review-deck.mjs`: white, one typeface, hairlines, 10 × 5.625 in. A sample with one of every slide type and made-up content: `docs/review-deck/sample.pptx` (rebuild it with `npm run sample:review-deck` after changing a layout). The layouts, as sketches: `references/slide-types.md`.
 
@@ -47,7 +47,7 @@ Rejected versions never appear, not even as round options (they stay in history 
 
 ### Selected image with comments (shortlist)
 
-`links.review_deck.shortlist: { <code>: ["<version id>:<output>", …] }` in `project.yaml` shows only those versions (keep the full list in `assets_before_shortlist` so it can be restored). Each pick gets its own slide. Its points come from `deliverable.yaml`:
+`links.review_deck.shortlist: { <code>: ["<version id>:<output>", …] }` in `project.yaml` shows only those versions (keep the full list in `assets_before_shortlist` so it can be restored). Each pick gets its own slide. Its points come from `asset.yaml`:
 
 ```yaml
 selected:
@@ -78,7 +78,7 @@ compare:
 
 ### Revision rounds
 
-`links.review_deck.rounds: [{ name: "Round 2", note?, date?, assets: [codes], per_slide?: 3 }]` in `project.yaml` adds a divider and, after all the assets, each listed asset's entry from `deliverable.yaml`:
+`links.review_deck.rounds: [{ name: "Round 2", note?, date?, assets: [codes], per_slide?: 3 }]` in `project.yaml` adds a divider and, after all the assets, each listed asset's entry from `asset.yaml`:
 
 ```yaml
 rounds:
@@ -88,16 +88,16 @@ rounds:
     changes: [Remove the glass block under the product.]
     options: ["<id>:0", "<id>:0"]  # new versions; 3 per slide, more spill onto "2 of 2"
     edits: { "<id>:0": [No glass block, Natural reflections] }
-    refs: [references/round-2/client-ref-01.png]   # the reference(s) this round follows; up to 3 drawn
+    refs: [<sha>]   # the reference(s) this round follows, by image id (or a path in work/); up to 3 drawn
 ```
 
-**Layout rule (agreed 2026-12-02):** the concept is **one slide** per asset, and every generation slide shows **the reference plus 3 options**. A round slide has the previous version and, under it, the round's `refs` on the left (repeated on every slide of the round), then up to 3 options across the right, each with its `edits`. More options spill onto "2 of 2" with the same left column. So whenever a round's images were made from or matched to a reference (a client ref, idea ref, moodboard image), always add it to that round's `refs`, saved under `references/round-<n>/`. Leave `per_slide` at 3 unless the person asks.
+**Layout rule (agreed 2026-12-02):** the concept is **one slide** per asset, and every generation slide shows **the reference plus 3 options**. A round slide has the previous version and, under it, the round's `refs` on the left (repeated on every slide of the round), then up to 3 options across the right, each with its `edits`. More options spill onto "2 of 2" with the same left column. So whenever a round's images were made from or matched to a reference (a client ref, idea ref, moodboard image), always add it to that round's `refs` (by image id; a file of your own lives in the asset's `work/references/round-<n>/`). Leave `per_slide` at 3 unless the person asks.
 
 Before there are options, the slide shows the previous version with the changes for this round, and the round's `refs` (only the references the changes point to) in a row below them. Set `options: []` to keep that slide when the asset already has chosen versions made after the previous one. One asset can have several entries for the same round (one per concept), each drawn as its own slides in the order listed. The first entry keeps the asset's original slides, so its comments stay. `edits` follow the before / after rule below: diff the prompts.
 
 ### Version slides and changes requested
 
-Without a shortlist, the left column shows a summary of what needs to change, grouped by date, from `review_notes` in `deliverable.yaml` (or the `review_notes` tool):
+Without a shortlist, the left column shows a summary of what needs to change, grouped by date, from `review_notes` in `asset.yaml` (or the `review_notes` tool):
 
 ```yaml
 review_notes:
@@ -105,13 +105,13 @@ review_notes:
   - { date: 2026-11-20, change: "Rocks look too smooth: make them more realistic", from: "<first name>", done: true }
 ```
 
-After re-syncing the working deck (`deck_import`), read every comment and reply for the asset, open and resolved, and update the notes. Mark `done: true` when a comment is resolved or a version has dealt with it. Without notes, the deck falls back to the raw open comments. `review_groups: [{ name, versions: [<id ends>], refs?: [<sha> | "references/x.png"] }]` gives each direction its own slide; versions in no group go on "Other versions". With `refs`, that direction's slides show the references on the left and three versions per slide on the right (`references/slide-types.md`).
+After re-syncing the working deck (`deck_import`), read every comment and reply for the asset, open and resolved, and update the notes. Mark `done: true` when a comment is resolved or a version has dealt with it. Without notes, the deck falls back to the raw open comments. `review_groups: [{ name, versions: [<id ends>], refs?: [<sha> | "work/x.png"] }]` gives each direction its own slide; versions in no group go on "Other versions". With `refs`, that direction's slides show the references on the left and three versions per slide on the right (`references/slide-types.md`).
 
 ### Concept board and scene
 
-- **Captions:** `captions: { "<version id>:<output>": "Short description of the image" }` in `deliverable.yaml` replaces the request text under a version (e.g. "okay lets generate 1 each") with what the image shows. Write one for every version you put on the deck: plain words, under 110 characters.
+- **Captions:** `captions: { "<version id>:<output>": "Short description of the image" }` in `asset.yaml` replaces the request text under a version (e.g. "okay lets generate 1 each") with what the image shows. Write one for every version you put on the deck: plain words, under 110 characters.
 - **Asset with a direction:** when `direction.yaml` exists, its CONCEPT BOARD page replaces the A/B/C board. Change it with `direction_save` (never by hand-editing slides), then `redraw: [<code>]`. Comments on that page are direction feedback: fold them in with `direction_save` and say what changed.
-- **Concept board:** `concept_board: [{ name, idea, refs: [<sha> or "references/x.png"], verdict?: liked | maybe | not_for_us }]`, up to three references each. All directions go on one slide (the columns narrow as more are added), so keep it to the few that matter. Generate only the directions they pick.
+- **Concept board:** `concept_board: [{ name, idea, refs: [<sha> or "work/x.png"], verdict?: liked | maybe | not_for_us }]`, up to three references each. All directions go on one slide (the columns narrow as more are added), so keep it to the few that matter. Generate only the directions they pick.
 - **Scene:** a project look (`projects/<p>/looks/<name>.yaml`, `applies_to: [codes]`) shows a Scene guide with `scene`, `light` and a swatch per element (`sky`, `sea`, `sand`, `rocks`… each `{ words, hex }`, with `only: [codes]` when some assets lack it), plus lettered `options:`. Once they pick, record `scene_name`, `scene`, `scene_keywords` (their words, short), `scene_images`, and move the rest to `archived_options`. The deck then shows one "Chosen scene" slide.
 
 ## Writing the points
@@ -134,4 +134,4 @@ Show the person the points (a short table is fine) when you add them, so they ca
 
 ## A new slide layout
 
-When the person shows a mockup (often a slide they rearranged by hand), match it: read that slide's elements through the Slides API (positions, text) to get the sizes, then add or change a slide function in `core/decks/review-deck.mjs`, with its data in `deliverable.yaml` rather than in code. Keep the header and footer the other slides use. Run `npm test`, rebuild the sample, update `references/slide-types.md`, then `review_deck`, and look at the result (page thumbnails from the Slides API) before saying it's done. Leave their mockup slide alone; they can delete it.
+When the person shows a mockup (often a slide they rearranged by hand), match it: read that slide's elements through the Slides API (positions, text) to get the sizes, then add or change a slide function in `core/decks/review-deck.mjs`, with its data in `asset.yaml` rather than in code. Keep the header and footer the other slides use. Run `npm test`, rebuild the sample, update `references/slide-types.md`, then `review_deck`, and look at the result (page thumbnails from the Slides API) before saying it's done. Leave their mockup slide alone; they can delete it.

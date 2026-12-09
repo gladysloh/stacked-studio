@@ -56,20 +56,20 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 
 ## Clients (private: `clients/` is gitignored)
 
-The full layout and what each folder is for: `docs/client-folders.md` (current). The target architecture and its rules (being built in phases): `docs/architecture.md`. In short:
+The layout and what each folder is for: `docs/client-folders.md`. The rules behind it: `docs/architecture.md`. In short:
 
 ```
 clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/{<p>/{product.yaml, photos/, cutouts/, 3d/}, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
-clients/<client>/projects/<project>/project.yaml, brief.md, references/<section>/, directions/, looks/, progress/, _archive/, _records/
-clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/deliverable.yaml (code, group), brief.md, direction.yaml, references/, versions/, final/, concepts/, 3d/, work/ (your own files: trials, comps, prompts; the studio never writes there)
+clients/<client>/projects/<project>/project.yaml, brief.md, concepts/<concept>/concept.yaml, sections.yaml, progress/, _archive/, _records/
+clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/asset.yaml, brief.md, direction.yaml, references/, versions/, final/, 3d/, work/
 ```
 
-- Briefs, brand rules, notes, concepts and moodboards are plain files: read and write them directly. Never edit `_records/` (records are never changed), and only add approvals through `review`.
-- New brand facts go into `brand/notes/` as drafts. Only the person promotes them to `brand/brand.md`.
-- Asset folders sit in numbered group folders (`01 Working/`, `02 Approved/`, `03 Other/`). The record is `group:` in `deliverable.yaml`: change that, and `organise_folders` moves the whole folder. Don't move asset folders by hand.
-- Shared things live one level up and are pointed to, not copied: product models in `products/<p>/3d/`, a section's mood in `projects/<p>/references/<section>/`. An asset's own 3D work is its `3d/` folder (`scene/` current Blender scene, `<topic>/` trials, `archive/`; `scene.json` + `renders/` from the 3D Studio); don't move files inside it (Blender finds textures by their place).
-- Images live in `media/` by hash (private data, not a cache). The readable copies in client folders are rebuilt by `organise_folders`. Files people add themselves are never touched.
-- New images people drop in `inbox/` get filed with the `organise-inbox` skill.
+- **The tools make every folder.** `client_new` (ask once first), `concept_new`, `asset_new`, or `image_generate` with no code (it makes the next asset). Never make client, project, concept or asset folders by hand, and don't move asset folders: change `group:` in the asset's record and `organise_folders` moves the folder.
+- **The asset's record** is `asset.yaml`; assets made before it keep the name `deliverable.yaml` (same fields). Point at images by id (sha), not by path.
+- **Yours vs the studio's:** the studio writes `references/`, `versions/`, `final/` and the readable copies; the person's own files (trials, composites, layout boxes, prompts, round references) go in the asset's `work/`, and 3D work in its `3d/`. Don't move files inside `3d/` (Blender finds textures by their place).
+- Briefs, brand rules, notes and concept write-ups are plain files: read and write them directly. Never edit `_records/`, and only add approvals through `review`. New brand facts go into `brand/notes/` as drafts; only the person promotes them to `brand/brand.md`.
+- Images live in `media/` by hash (private data, not a cache); each has one readable copy, rebuilt by `organise_folders`. New images people drop in `inbox/` get filed with the `organise-inbox` skill.
+- `folders_check` (`studio check`) says what's out of place; `studio migrate <client>` brings an older client folder in line (dry run first).
 
 ## Cost
 Real providers cost money: roughly $0.04–0.15 per image, and more at 4K. Explore at 1K. Say the cost before making more than 2 images at once, or anything at 2K or 4K. A daily cap (`studio config daily_cap_usd`) stops runaway spending. Never raise it unless the person asks.
