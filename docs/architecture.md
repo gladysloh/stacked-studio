@@ -193,7 +193,7 @@ Each phase is approved before it starts.
    - Concepts and `asset.yaml` (`deliverable.yaml` is still read).
    - Per-asset versions with `based_on`, and the unknown-code error.
    - `client_new`, `concept_new` and `asset_new`, and automatic assets.
-3. **One home per image** in `organise_folders`, plus `folders_check` / `studio check`.
+3. **One home per image** in `organise_folders`, plus `folders_check` / `studio check`. *(done: on for new clients (`client.yaml readable: one_home`); existing clients switch in phase 4, after their path references become image ids. `studio check` also runs in `studio doctor`; `test/check.test.mjs`.)*
 4. **Migrating existing clients.** A dry run with a report and a backup comes first. Then:
    - sections, directions and looks become concepts;
    - product groups become sets;

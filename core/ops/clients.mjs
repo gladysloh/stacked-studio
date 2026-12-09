@@ -87,6 +87,18 @@ export default {
     },
   },
 
+  folders_check: {
+    title: 'Check folders',
+    description:
+      'Checks client folders against the studio layout and says what to fix: assets in the wrong group folder, your files inside studio folders or using studio names, images with no asset, metadata that does not fit its shape, duplicate copies, products with no product.yaml, files waiting in the inbox, loose files, leftovers (.blend1, .DS_Store). ' +
+      'With fix: true it applies only the safe fixes (deletes leftovers, runs organise_folders); it never moves or deletes your own files. Same as `studio check`.',
+    input: { client: z.string().optional().describe('One client (default: all)'), fix: z.boolean().optional() },
+    run: async ({ client, fix }) => {
+      const { checkAll } = await import('../check.mjs');
+      return { results: checkAll({ client: client ? resolveClient(client) : undefined, fix: Boolean(fix) }) };
+    },
+  },
+
   client_context: {
     title: 'Client context',
     description:

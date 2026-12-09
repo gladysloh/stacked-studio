@@ -104,7 +104,7 @@ Real providers cost money (roughly $0.04–0.15 per image, more at 4K). Explore 
 Say Image, Version (v1, v2), History, Needs review, Selected, Refine, Submitted, Final, Rejected, Reset, Regenerate, Edit, New direction. Avoid generation, lineage, hash, record.
 
 ## When something fails
-Call `studio_status` and report the one fix it gives. Keys are typed by the person in their own terminal (`studio keys set gemini`); never ask for a key in chat.
+Call `studio_status` and report the one fix it gives. For folders that look wrong, run `folders_check` (`fix: true` only for the safe fixes it marks, after telling the person). Keys are typed by the person in their own terminal (`studio keys set gemini`); never ask for a key in chat.
 
 ## Sorting a project's assets into groups
 Asset folders sit in numbered group folders in the project (`01 Working/`, `02 Approved/`, `03 Other/`). The record is the `group` field in each `deliverable.yaml`: `Working` (assets the person is tagged on and still making), `Approved` (marked APPROVED in the working deck), `Other` (not theirs). `project.yaml` `groups: [Working, Approved, Other]` sets their order and numbers; the Workbench shows them as headings. Set or change an asset's group only when the person says so (or its working-deck status changes and they asked you to keep groups in step). Change `group:`, then run `organise_folders`: it moves the whole folder. Never move asset folders by hand.

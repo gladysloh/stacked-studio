@@ -13,6 +13,7 @@ export const ClientSchema = z
     industry: z.string().optional(),
     description: z.string().optional(),
     code_prefix: z.string().regex(/^[A-Z]{1,6}$/).optional(),
+    readable: z.enum(['one_home', 'copies']).optional(),
     links: z
       .object({
         drive_folder: Link.optional(),

@@ -36,6 +36,7 @@ function fail(err) {
 const HELP = `stacked-studio
 
   studio doctor [--json]                    check everything works
+  studio check [client] [--fix] [--json]    check client folders against the layout; --fix applies only safe fixes
   studio keys set <gemini|fal> [--label L]  save an API key (typed at a hidden prompt)
   studio keys use <service> <name>          switch to a saved, named key (no pasting)
   studio keys list | remove <service> [name]
@@ -92,6 +93,14 @@ async function main() {
     case 'mcp': {
       const { startMcp } = await import('../core/mcp.mjs');
       return startMcp();
+    }
+
+    case 'check': {
+      const { checkAll, renderCheck } = await import('../core/check.mjs');
+      const { resolveClient } = await import('../core/workspace.mjs');
+      const r = checkAll({ client: pos[0] ? resolveClient(pos[0]) : undefined, fix: Boolean(opts.fix) });
+      out(opts.json ? r : renderCheck(r));
+      return;
     }
 
     case 'doctor': {

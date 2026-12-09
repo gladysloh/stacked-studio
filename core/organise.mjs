@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readJson, readYaml, sha256, slugify, writeJsonAtomic } from './fsutil.mjs';
 import { EXT, mediaPath } from './media.mjs';
 import { listGenerations, withReview } from './records.mjs';
-import { DIRS, VERSION_FOLDERS, rel as relPath } from './layout.mjs';
+import { DIRS, SCRATCH, VERSION_FOLDERS, rel as relPath } from './layout.mjs';
 import { clientDir, ensureDir, layout, listDeliverables, listProjects, sortIntoGroupFolders } from './workspace.mjs';
 import { listProducts } from './products.mjs';
 import { readSections, sectionSlug } from './sections.mjs';
@@ -35,12 +35,13 @@ export function placeCopy(src, dest) {
 /** Every readable path the client should have: { rel: sha }. */
 export function desiredTree(client) {
   const want = new Map();
-  const put = (rel, sha, mime) => {
+  // Every place that could show an image, with how strongly it owns it (lower wins). With one home per
+  // image (client.yaml `readable: one_home`, the default for new clients; docs/architecture.md), only the
+  // strongest place gets a copy and the rest point to it by sha in their yaml. Otherwise every place gets one.
+  const candidates = [];
+  const put = (rel, sha, mime, tier = TIER.library, asset = null) => {
     if (!sha || !mediaPath(sha)) return;
-    let r = rel + ext(sha, mime);
-    // Same name, different image: add a counter.
-    for (let n = 2; want.has(r) && want.get(r) !== sha; n++) r = `${rel}-${n}${ext(sha, mime)}`;
-    want.set(r, sha);
+    candidates.push({ rel, sha, mime, tier, asset });
   };
   const two = (n) => String(n).padStart(2, '0');
 
@@ -50,7 +51,7 @@ export function desiredTree(client) {
     for (const c of p.cutouts ?? []) {
       const kind = c.kind === 'cutout' ? 'cutout' : 'photo';
       counts[kind] = (counts[kind] ?? 0) + 1;
-      put(relPath.productFile(p.slug, kind, `${p.slug}-${two(counts[kind])}`, { group: Boolean(p.group) }), c.sha, c.mime);
+      put(relPath.productFile(p.slug, kind, `${p.slug}-${two(counts[kind])}`, { group: Boolean(p.group) }), c.sha, c.mime, TIER.product);
     }
   }
 
@@ -58,7 +59,7 @@ export function desiredTree(client) {
   for (const it of readYaml(layout.references(client), {})?.items ?? []) {
     if (!it.sha || /^not a reference/i.test(it.take ?? '')) continue;
     const label = it.take ?? it.name ?? it.title ?? it.note;
-    if (it.kind === 'logo') put(relPath.logo(`${nice(it.name ?? 'logo')}-${short(it.sha)}`), it.sha, it.mime);
+    if (it.kind === 'logo') put(relPath.logo(`${nice(it.name ?? 'logo')}-${short(it.sha)}`), it.sha, it.mime, TIER.product);
     else if (it.kind === 'document') continue;
     else put(libraryKey(DIRS.references, relPath.reference, slugify(it.subject ?? 'unsorted'), `${nice(label)}-${short(it.sha)}`), it.sha, it.mime);
   }
@@ -85,8 +86,8 @@ export function desiredTree(client) {
         if (f.blank) continue;
         const role = f.role ?? 'other';
         counts[role] = (counts[role] ?? 0) + 1;
-        if (role === 'visual') put(relPath.deckVisual(p.slug, d.rel, `deck-${two(counts[role])}`), f.sha, f.mime);
-        else put(relPath.assetRef(p.slug, d.rel, `${role}-${two(counts[role])}`), f.sha, f.mime);
+        if (role === 'visual') put(relPath.deckVisual(p.slug, d.rel, `deck-${two(counts[role])}`), f.sha, f.mime, TIER.deckVisual, d.code);
+        else put(relPath.assetRef(p.slug, d.rel, `${role}-${two(counts[role])}`), f.sha, f.mime, TIER.assetRef, d.code);
       }
     }
     // Section mood/overview images, once per project: references/<section>/<role>-NN
@@ -94,7 +95,7 @@ export function desiredTree(client) {
       const counts = {};
       for (const im of sec.images ?? []) {
         counts[im.role] = (counts[im.role] ?? 0) + 1;
-        put(relPath.sectionRef(p.slug, sectionSlug(sec.name), `${im.role}-${two(counts[im.role])}`), im.sha, im.mime);
+        put(relPath.sectionRef(p.slug, sectionSlug(sec.name), `${im.role}-${two(counts[im.role])}`), im.sha, im.mime, TIER.section);
       }
     }
     const folderFor = new Map(deliverables.map((d) => [d.code.toLowerCase(), d.rel]));
@@ -107,11 +108,42 @@ export function desiredTree(client) {
         const name = `${label}_v${g.version}${r.outputs.length > 1 ? `_${i + 1}` : ''}_${g.id.slice(-6)}`;
         // One folder per status, so a status change moves the copy: versions/generated (Needs review),
         // versions/selected, versions/refine, versions/submitted (sent, waiting for feedback), versions/rejected; Final goes to final/.
-        put(relPath.version(p.slug, folder || null, o.status, name), o.sha, o.mime);
+        put(relPath.version(p.slug, folder || null, o.status, name), o.sha, o.mime, TIER.version);
       });
     }
   }
+
+  const keep = oneHome(client) ? homes(candidates) : null;
+  for (const c of candidates) {
+    if (keep && !keep.has(c)) continue;
+    let r = c.rel + ext(c.sha, c.mime);
+    // Same name, different image: add a counter.
+    for (let n = 2; want.has(r) && want.get(r) !== c.sha; n++) r = `${c.rel}-${n}${ext(c.sha, c.mime)}`;
+    want.set(r, c.sha);
+  }
   return want;
+}
+
+/** How strongly a place owns an image: products and logos, then versions, an asset's deck visual, an asset's own reference, a section's, then the library. */
+const TIER = { product: 0, version: 1, deckVisual: 2, assetRef: 3, section: 4, sharedAssetRef: 5, library: 6 };
+
+/** One home per image is on for clients made with it (client.yaml readable: one_home) and for scratch. */
+export function oneHome(client) {
+  if (client === SCRATCH) return true;
+  return readYaml(layout.clientYaml(client), {})?.readable === 'one_home';
+}
+
+/** The candidate that is each image's home: the lowest tier; a reference used by several assets loses to a section. */
+function homes(candidates) {
+  const assetsBySha = new Map();
+  for (const c of candidates) if (c.tier === TIER.assetRef) assetsBySha.set(c.sha, new Set([...(assetsBySha.get(c.sha) ?? []), c.asset]));
+  const best = new Map();
+  for (const c of candidates) {
+    const tier = c.tier === TIER.assetRef && assetsBySha.get(c.sha).size > 1 ? TIER.sharedAssetRef : c.tier;
+    const b = best.get(c.sha);
+    if (!b || tier < b.tier) best.set(c.sha, { c, tier });
+  }
+  return new Set([...best.values()].map((x) => x.c));
 }
 
 /** Brings the readable tree in line with the records. Returns what changed. */

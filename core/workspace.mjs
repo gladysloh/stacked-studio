@@ -48,7 +48,8 @@ export function createClient(name, fields = {}) {
   const slug = slugify(name);
   const dir = clientDir(slug);
   if (fs.existsSync(layout.clientYaml(slug))) throw new StudioError(`Client "${slug}" already exists.`);
-  const data = writeMeta('client', layout.clientYaml(slug), { name, links: {}, ...fields });
+  // New clients keep one readable copy per image (docs/architecture.md); older ones switch when migrated.
+  const data = writeMeta('client', layout.clientYaml(slug), { name, readable: 'one_home', links: {}, ...fields });
   for (const d of CLIENT_DIRS) fs.mkdirSync(path.join(dir, ...d), { recursive: true });
   if (!fs.existsSync(layout.brand(slug))) {
     writeFileAtomic(

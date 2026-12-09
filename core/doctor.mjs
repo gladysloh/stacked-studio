@@ -90,6 +90,17 @@ export async function runChecks() {
   const clients = fs.existsSync(p.clients) ? fs.readdirSync(p.clients).filter((n) => !n.startsWith('.') && n !== SCRATCH && fs.existsSync(path.join(p.clients, n, FILES.client))) : [];
   add('clients', 'Clients', 'ok', clients.length ? `${clients.length}: ${clients.join(', ')}` : 'none yet (work without a client, or import one)');
 
+  if (clients.length) {
+    try {
+      const { checkAll } = await import('./check.mjs');
+      const res = checkAll();
+      const n = res.reduce((a, r) => a + r.problems.length, 0);
+      add('folders', 'Client folders', n ? 'warn' : 'ok', n ? res.filter((r) => !r.ok).map((r) => `${r.client}: ${r.problems.length}`).join(', ') : 'tidy', n ? 'studio check (details), studio check --fix (safe fixes)' : undefined);
+    } catch (err) {
+      add('folders', 'Client folders', 'warn', err.message);
+    }
+  }
+
   const failed = checks.some((c) => c.status === 'fail');
   const summary = failed ? 'Needs attention' : keys.length ? 'Ready' : 'Ready · free test images until a key is added';
   return { ready: !failed, summary, checks };

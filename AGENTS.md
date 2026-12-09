@@ -41,6 +41,7 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 | `moodboard_save`, `reference_tag`, `pinterest_board` | Boards with downloaded references tagged by shot id; a public Pinterest board's pins (no login) |
 | `adapt_plan` | Per-size plan for adapts: pixels, safe box, archetype, and resize / crop / recompose / Figma layout |
 | `client_sync` | Two-way sync of a client with the team Shared Drive |
+| `folders_check` | Checks client folders against the layout and says what to fix (`studio check`, also in `studio doctor`); `fix: true` applies only the safe fixes |
 | `media_run` | Optional local Python tools (cutout, palette, image_info) |
 
 ## Setup ("Set up this studio for me")
@@ -51,7 +52,7 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 4. **Keys:** the person runs `studio keys set gemini` (or `fal`) **in their own terminal** and pastes the key at a hidden prompt. Teams share billing but give each person their own key. **Never ask for a key in chat, and never read, print or store one yourself.** Without a key, the studio makes free test images.
 5. **A team pack:** `studio team import <team-pack.zip>`. **A client a teammate shared:** `studio client import <client.zip or Drive link>`.
 6. **Google (optional):** the person runs `studio connect google` in their own terminal (browser sign-in). Setup for the team owner: `docs/google-setup.md`.
-7. Report the final `studio doctor` result in plain words.
+7. Report the final `studio doctor` result in plain words. If it lists client folders to look at, `studio check` gives the details.
 
 ## Clients (private: `clients/` is gitignored)
 
