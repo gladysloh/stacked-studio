@@ -193,6 +193,7 @@ test('drive: init makes the client folder in the Shared Drive; save uploads once
   const again = await sd.initClientFolder(slug);
   assert.equal(again.created, false);
 
+  for (const c of ['D01', 'D02']) ws.ensureAsset(slug, ws.ensureProject(slug, 'Spring'), c);
   const img = await runOp('image_generate', { prompt: 'x', client: slug, project: 'Spring', deliverable: 'D01' });
   await runOp('review', { id: img.id, action: 'approve' });
   const s1 = await runOp('drive_save', { id: img.id });

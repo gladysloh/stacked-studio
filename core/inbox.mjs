@@ -4,7 +4,7 @@ import { StudioError } from './errors.mjs';
 import { readYaml, sha256, slugify, writeYamlAtomic } from './fsutil.mjs';
 import { mimeFromName, putMedia } from './media.mjs';
 import { DIRS, FILES } from './layout.mjs';
-import { clientDir, deliverableDir, ensureDir, ensureProject, layout, SCRATCH } from './workspace.mjs';
+import { clientDir, ensureDir, ensureProject, layout, requireAsset, SCRATCH } from './workspace.mjs';
 
 // The inbox: clients/<client>/inbox/ is where uploads land (from the Workbench, Finder or the CLI).
 // Filing moves each image to where it belongs — a product, a reference, past work, a moodboard, a
@@ -107,8 +107,9 @@ export async function fileInbox(client, items) {
       } else if (it.as === 'deliverable') {
         if (!it.project || !it.deliverable) throw new StudioError('Which project and deliverable?');
         const p = ensureProject(client, it.project, { create: false });
-        const file = layout.assetYaml(deliverableDir(client, p, it.deliverable, { create: true }));
-        const d = readYaml(file, null) ?? { code: it.deliverable, status: 'not_started' };
+        // Filing to an asset needs one that exists (no stray folders): make it first with asset_new.
+        const file = layout.assetYaml(requireAsset(client, p, it.deliverable));
+        const d = readYaml(file, null) ?? { code: it.deliverable };
         d.files ??= [];
         if (!d.files.some((f) => f.sha === entry.sha)) d.files.push({ sha: entry.sha, mime: base.mime, width: base.width, height: base.height, role: it.role ?? 'reference', name: it.title ?? entry.name, source: 'upload' });
         writeYamlAtomic(file, d);

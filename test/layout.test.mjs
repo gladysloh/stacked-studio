@@ -87,7 +87,7 @@ test('ensureAsset reuses an existing asset (any case) and makes new ones in thei
 
 test('metadata files are checked before they are written', async () => {
   const { validateMeta, writeMeta } = await import('../core/schemas.mjs');
-  assert.throws(() => validateMeta('asset', { group: 'Working' }, 'deliverable.yaml'), /deliverable\.yaml has a problem: code/);
+  assert.throws(() => validateMeta('asset', { group: 'Working' }, 'asset.yaml'), /asset\.yaml has a problem: code/);
   assert.throws(() => validateMeta('asset', { code: 'ABC 001' }), /letters and digits/);
   assert.throws(() => validateMeta('project', { name: 'x', code_prefix: 'abc' }), /code_prefix/);
   assert.ok(validateMeta('asset', { code: 'ABC001', custom: 1 }).custom, 'extra fields are kept');

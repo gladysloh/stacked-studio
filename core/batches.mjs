@@ -6,8 +6,9 @@ import { readYaml, writeYamlAtomic } from './fsutil.mjs';
 import { newId } from './ids.mjs';
 import { mediaPath } from './media.mjs';
 import { pickProvider } from './providers/index.mjs';
+import { findGeneration } from './records.mjs';
 import { checkBudget } from './spend.mjs';
-import { ensureProject, layout, resolveClient } from './workspace.mjs';
+import { ensureProject, layout, requireAsset, resolveClient } from './workspace.mjs';
 
 // Batches: several deliverables made in one go. A batch is a file (projects/<p>/_records/batches/<id>.yaml)
 // holding one item per image request: the deliverable code, the feedback it answers, its prompt (and the
@@ -113,6 +114,8 @@ export function saveBatch({ client, project, id, title, items = [], remove = [],
     if (idx >= 0) b.items[idx] = cleanItem(raw, b.items[idx]);
     else b.items.push(cleanItem(raw));
   }
+  // Every item is for an asset that exists: a batch never makes loose images (docs/architecture.md).
+  for (const i of b.items) requireAsset(w.client, w.project, i.code);
   const keys = b.items.map((i) => i.key);
   const dup = keys.find((k, i) => keys.indexOf(k) !== i);
   if (dup) throw new StudioError(`Two items share the key ${dup}.`, 'Give one of them its own key, e.g. ABC005-b.');
@@ -167,7 +170,7 @@ export async function runBatch({ client, project, id, concurrency = 3, sync = tr
     try {
       // An item with edit_of is an edit of that version (only when the person asked for an edit):
       // the version is passed as the source image and the prompt is the edit instruction.
-      const edit = item.edit_of ? { mode: 'edit', parent: item.edit_of, parent_output: item.edit_output ?? 0 } : { mode: 'new', client: w.client, project: w.project };
+      const edit = item.edit_of ? { mode: 'edit', parent: item.edit_of, parent_output: item.edit_output ?? 0 } : { mode: 'new', client: w.client, project: w.project, ...(item.based_on && findGeneration(item.based_on) ? { based_on: item.based_on } : {}) };
       const g = await makeImage({
         ...edit,
         deliverable: item.code,

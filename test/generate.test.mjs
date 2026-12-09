@@ -28,7 +28,7 @@ test('works without a client: new image goes to scratch with a record and files'
   assert.equal(g.author, 'tester');
 });
 
-test('edit makes the next version with the source as first input; branch starts a new history', async () => {
+test('edit makes the next version with the source as first input; branch is a new history in the same asset, numbered on', async () => {
   const { gen, rec } = await load();
   const a = await gen.makeImage({ prompt: 'jar', n: 2 });
   const b = await gen.makeImage({ mode: 'edit', parent: a.id, parent_output: 1, prompt: 'softer light', what_changed: 'softer' });
@@ -38,7 +38,9 @@ test('edit makes the next version with the source as first input; branch starts 
   assert.equal(b.inputs[0].role, 'source');
   assert.equal(b.inputs[0].sha, a.outputs[1].sha);
   const c = await gen.makeImage({ mode: 'branch', parent: b.id, prompt: 'on a beach' });
-  assert.equal(c.version, 1);
+  assert.equal(c.version, 3); // versions run per asset
+  assert.equal(c.deliverable, a.deliverable);
+  assert.deepEqual(c.based_on, { id: b.id, version: 2 });
   assert.equal(c.root, c.id);
   assert.deepEqual(c.branch_of, { id: b.id, output: 0 });
   assert.deepEqual(rec.history(b.id).map((h) => h.version), [1, 2]);
@@ -57,6 +59,7 @@ test('references by path, by earlier image and by role are recorded', async () =
 test('a client project records which brand file version shaped the image', async () => {
   const { gen, ws } = await load();
   ws.createClient('Acme Skincare');
+  ws.ensureAsset('acme-skincare', ws.ensureProject('acme-skincare', 'Spring 2027'), 'D01');
   const g = await gen.makeImage({ prompt: 'serum', client: 'acme skincare', project: 'Spring 2027', deliverable: 'D01' });
   assert.equal(g.client, 'acme-skincare');
   assert.equal(g.project, 'spring-2027');
@@ -131,7 +134,7 @@ test('statuses: select, refine, approve (Final), reject and reset; the latest de
   const { organiseClient } = await import('../core/organise.mjs');
   const status = (i) => rec.withReview(rec.requireGeneration(g.id)).outputs[i].status;
   const where = () => {
-    const base = path.join(t.ws, 'clients/acme-skincare/projects/spring-2027');
+    const base = ws.deliverableDir('acme-skincare', 'spring-2027', made.deliverable); // no code given: the image got its own asset
     const found = [];
     const walk = (d) => { for (const n of fs.readdirSync(d)) { const f = path.join(d, n); if (fs.statSync(f).isDirectory()) walk(f); else if (n.includes(g.id.slice(-6)) && /\.(png|jpe?g|webp)$/.test(n)) found.push(path.relative(base, f)); } };
     walk(base);

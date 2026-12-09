@@ -11,6 +11,7 @@ export default {
     title: 'Make images',
     description:
       'Makes new images from a prompt, optionally with reference images (products, style, people, layout), and records them with full history. ' +
+      'Every image belongs to an asset: name its code, pass based_on to regenerate a version, or leave both out to start a new asset. Versions are numbered per asset (v1, v2 …). ' +
       'Always use this (or image_edit) to make images; never call image services directly. Costs money with a real provider (about $0.04–0.15 per image). ' +
       'Returns file paths: open them to check the result.',
     input: {
@@ -18,8 +19,9 @@ export default {
       instruction: z.string().optional().describe("The person's request in their own words"),
       ...Where,
       inputs: z.array(Input).max(14).optional().describe('Reference images, most important first'),
-      deliverable: z.string().optional().describe('Deliverable code, e.g. D01'),
-      concept: z.string().optional(),
+      deliverable: z.string().optional().describe('The asset code, e.g. ABC001. Leave out for a new idea: the studio makes the next asset. An unknown code is refused.'),
+      based_on: z.string().optional().describe('For a regenerate: the record id of the version this one replaces. Same asset, next version number, and the link is kept.'),
+      concept: z.string().optional().describe('The concept this image is for (made as "proposed" if new)'),
       ...imageOpts,
     },
     run: async (a) => summarize(await makeImage({ ...a, mode: 'new' })),

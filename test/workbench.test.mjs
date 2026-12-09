@@ -105,7 +105,7 @@ test('statuses through the Workbench: select, refine, final, reject and reset; r
 test('3D Studio button: a login link straight to the asset; unknown assets refused', async () => {
   const dir = path.join(process.env.STACKED_WORKSPACE, 'clients/acme/projects/spring/A01-hero');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'deliverable.yaml'), 'code: A01\n');
+  fs.writeFileSync(path.join(dir, 'asset.yaml'), 'code: A01\n');
   fs.writeFileSync(path.join(process.env.STACKED_WORKSPACE, 'clients/acme/client.yaml'), 'name: Acme\n');
   const r = await post('/api/studio3d', { client: 'acme', project: 'spring', code: 'A01' });
   assert.match(r.url, /^http:\/\/127\.0\.0\.1:\d+\/login\?t=[\w-]+&d=[0-9a-f]{12}$/);

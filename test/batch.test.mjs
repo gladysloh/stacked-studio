@@ -19,6 +19,7 @@ async function setup() {
   const m = await load();
   m.ws.createClient('Acme Skincare');
   m.ws.ensureProject('acme-skincare', 'Spring 2027');
+  for (const c of ['D01', 'D02', 'D03']) m.ws.ensureAsset('acme-skincare', 'spring-2027', c);
   return m;
 }
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { clientContext, search } from '../index.mjs';
-import { ensureProject, listClients, listProjects, resolveClient } from '../workspace.mjs';
+import { createAsset, ensureClient, ensureConcept, ensureProject, listClients, listConcepts, listDeliverables, listProjects, resolveClient } from '../workspace.mjs';
 
 // Clients: who they are, what the studio knows about them, products, the inbox, folders, sync.
 
@@ -15,6 +15,75 @@ export default {
         return { client: slug, projects: listProjects(slug) };
       }
       return { clients: listClients().map((c) => ({ slug: c.slug, name: c.name, industry: c.industry ?? null })) };
+    },
+  },
+
+  client_new: {
+    title: 'New client',
+    description:
+      'Makes a client folder for a new brand, with its whole starting tree (brand/, products/, library/, decks/, inbox/, projects/) and a brand.md to fill in. ' +
+      'Ask the person once before calling it ("New client Acme?"). If the client already exists, returns it unchanged.',
+    input: { name: z.string().min(1).describe('The brand name as the person says it'), industry: z.string().optional(), code_prefix: z.string().regex(/^[A-Z]{1,6}$/).optional().describe('Letters for its asset codes, e.g. ACM (default: from the name)') },
+    run: async ({ name, industry, code_prefix }) => {
+      let existed = true;
+      try {
+        resolveClient(name);
+      } catch {
+        existed = false;
+      }
+      const slug = ensureClient(name, { ...(industry ? { industry } : {}), ...(code_prefix ? { code_prefix } : {}) });
+      return { client: slug, created: !existed };
+    },
+  },
+
+  concept_new: {
+    title: 'New concept',
+    description:
+      "Makes a concept: one creative idea for a project, in projects/<p>/concepts/<concept>/concept.yaml (its idea, status, and later its references and assets). " +
+      'Use when exploring ideas (status proposed) or when the person picks one (chosen). Returns the existing concept if the name is taken.',
+    input: { client: z.string().optional(), project: z.string(), name: z.string().min(1), idea: z.string().optional().describe('The idea in a few sentences'), status: z.enum(['proposed', 'chosen', 'dropped']).optional() },
+    run: async ({ client, project, name, idea, status }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project);
+      return { client: c, project: p, concept: ensureConcept(c, p, name, { idea, status }) };
+    },
+  },
+
+  concept_list: {
+    title: 'Concepts',
+    description: "A project's concepts and, for each, its status and the assets that use it.",
+    input: { client: z.string().optional(), project: z.string() },
+    run: async ({ client, project }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project, { create: false });
+      const { readYaml } = await import('../fsutil.mjs');
+      const { layout } = await import('../layout.mjs');
+      const assets = listDeliverables(c, p).map((d) => ({ code: d.code, concept: readYaml(layout.assetYaml(d.dir), {})?.concept ?? null }));
+      return { concepts: listConcepts(c, p).map(({ dir, ...x }) => ({ ...x, assets: assets.filter((a) => a.concept === x.slug).map((a) => a.code) })) };
+    },
+  },
+
+  asset_new: {
+    title: 'New asset',
+    description:
+      'Makes a new asset (one deliverable) in a project: the next free code (or the one given), a folder <CODE>-<title> in its group folder, and asset.yaml. ' +
+      'image_generate does this by itself when no asset code is given; use this to set one up first (title, concept, products). Never makes a second folder for an existing code.',
+    input: {
+      client: z.string().optional(),
+      project: z.string(),
+      title: z.string().min(1).describe('What it is, in a few words (the folder name)'),
+      code: z.string().optional().describe('Only for codes the deck or the person gave; otherwise left out'),
+      group: z.string().optional().describe("Default: the project's first group (Working)"),
+      concept: z.string().optional().describe('A concept name or slug; made if new'),
+      products: z.array(z.string()).optional().describe('Product slugs'),
+    },
+    run: async ({ client, project, ...rest }) => {
+      const c = resolveClient(client);
+      const p = ensureProject(c, project);
+      const a = createAsset(c, p, rest);
+      const { workspaceRoot } = await import('../paths.mjs');
+      const path = await import('node:path');
+      return { client: c, project: p, code: a.code, concept: a.concept, folder: path.relative(workspaceRoot(), a.dir) };
     },
   },
 

@@ -29,6 +29,7 @@ test('a project look pins colours for the assets it lists: added to the prompt a
   const path = await import('node:path');
   const slug = ws.createClient('Lookco');
   const p = ws.ensureProject(slug, 'Summer');
+  for (const c of ['S01', 'S02']) ws.ensureAsset(slug, p, c);
   fsu.writeYamlAtomic(path.join(ws.projectDir(slug, p), 'looks', 'sea.yaml'), { name: 'Sea look', applies_to: ['S01'], sky: { words: 'light blue', hex: '#A3CEE7' }, sea: { words: 'turquoise', hex: '#7DBCCD' } });
   const { requireGeneration } = await import('../core/records.mjs');
   const inLook = requireGeneration((await runOp('image_generate', { prompt: 'x', client: slug, project: 'Summer', deliverable: 'S01' })).id);

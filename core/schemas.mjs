@@ -39,14 +39,26 @@ export const ProjectSchema = z
   })
   .passthrough();
 
-/** An asset's record (deliverable.yaml today, asset.yaml from phase 2). */
+/** An asset's record: asset.yaml (deliverable.yaml in assets made before it). */
 export const AssetSchema = z
   .object({
     code: z.string().regex(/^[A-Za-z0-9]+$/, 'letters and digits only'),
     group: z.string().min(1).optional(),
     title: z.string().optional(),
     concept: z.string().optional(),
+    products: z.array(z.string()).optional(),
     files: z.array(z.object({ sha: z.string() }).passthrough()).optional(),
+  })
+  .passthrough();
+
+export const ConceptSchema = z
+  .object({
+    name: z.string().min(1),
+    status: z.enum(['proposed', 'chosen', 'dropped']),
+    idea: z.string().optional(),
+    source: z.enum(['studio', 'deck', 'person']).optional(),
+    assets: z.array(z.string()).optional(),
+    refs: z.array(z.object({ sha: z.string() }).passthrough()).optional(),
   })
   .passthrough();
 
@@ -66,7 +78,7 @@ export const BoardSchema = z
   })
   .passthrough();
 
-export const SCHEMAS = { client: ClientSchema, project: ProjectSchema, asset: AssetSchema, product: ProductSchema, board: BoardSchema };
+export const SCHEMAS = { client: ClientSchema, project: ProjectSchema, asset: AssetSchema, concept: ConceptSchema, product: ProductSchema, board: BoardSchema };
 
 /** Checks `data` against a metadata schema; throws a plain-words error naming the file. */
 export function validateMeta(kind, data, file = kind) {

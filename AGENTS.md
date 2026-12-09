@@ -17,8 +17,9 @@ stacked-studio is a local creative production toolkit: research, concepts, image
 | `studio_status` | Checks setup, keys, providers and spending |
 | `studio_capabilities` | The skill catalog, or one skill's instructions |
 | `client_list`, `client_context` | Clients and projects; the brand rules plus the relevant knowledge for a request |
+| `client_new`, `concept_new`, `concept_list`, `asset_new` | Make a client (ask once first), a concept, or an asset (next free code, its group folder); each returns the existing one when it's already there |
 | `search` | Keyword + semantic search over briefs, decks, comments, products, references, past images, and Drive files once they're indexed |
-| `image_generate` | New images: text-to-image, references with roles (product, reference, style, person, layout), variations |
+| `image_generate` | New images: text-to-image, references with roles (product, reference, style, person, layout), variations. Every image belongs to an asset: name its code, pass `based_on` to regenerate a version (same asset, next number), or leave both out for a new asset. Unknown codes are refused |
 | `image_edit` | Changes to an image: mode `edit` makes the next version, mode `branch` starts a new direction |
 | `batch_save`, `batch_get`, `image_batch` | Several deliverables at once: plan every prompt in one batch, approve once, make them in parallel (pipeline `deck-batch`) |
 | `image_upscale`, `image_compare` | A bigger version; a side-by-side comparison with a prompt diff and the pick |

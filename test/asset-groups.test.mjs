@@ -40,7 +40,7 @@ test('readable copies follow an asset into its group folder, with no leftovers a
   const base = ws.projectDir(slug, p);
   const img = importFile(pngFile(t.dir, 'v.png', [9, 9, 9]));
   const dir = ws.deliverableDir(slug, p, 'D01', { create: true, title: 'serum' });
-  writeYamlAtomic(path.join(dir, 'deliverable.yaml'), { code: 'D01', files: [{ sha: img.sha, role: 'visual' }] });
+  writeYamlAtomic(path.join(dir, 'asset.yaml'), { code: 'D01', files: [{ sha: img.sha, role: 'visual' }] });
   organiseClient(slug);
   assert.ok(fs.existsSync(path.join(base, 'D01-serum', 'versions', 'deck-01.png')));
 
@@ -85,12 +85,12 @@ test('a group change moves the whole asset folder; flat assets get sorted; empty
   const flat = path.join(base, 'D01-serum');
   fs.mkdirSync(path.join(flat, '3d', 'scene'), { recursive: true });
   fs.writeFileSync(path.join(flat, '3d', 'scene', 'tex.png'), 'x');
-  writeYamlAtomic(path.join(flat, 'deliverable.yaml'), { code: 'D01', group: 'Working' });
+  writeYamlAtomic(path.join(flat, 'asset.yaml'), { code: 'D01', group: 'Working' });
   let r = ws.sortIntoGroupFolders(slug, p);
   assert.deepEqual(r.moved.map((m) => m.to), ['01 Working/D01-serum']);
   assert.ok(fs.existsSync(path.join(base, '01 Working', 'D01-serum', '3d', 'scene', 'tex.png')));
   // approved: moves to 02 Approved, and the empty 01 Working is removed
-  const f = path.join(base, '01 Working', 'D01-serum', 'deliverable.yaml');
+  const f = path.join(base, '01 Working', 'D01-serum', 'asset.yaml');
   writeYamlAtomic(f, { ...readYaml(f), group: 'Approved' });
   r = ws.sortIntoGroupFolders(slug, p);
   assert.deepEqual(r.moved.map((m) => m.to), ['02 Approved/D01-serum']);

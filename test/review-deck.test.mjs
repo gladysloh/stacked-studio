@@ -100,7 +100,7 @@ test('review deck: concept board directions get letters, resolve refs by sha or 
   const p = ws.ensureProject(slug, 'Summer');
   const d = ws.deliverableDir(slug, p, 'B01', { title: 'Stick', create: true });
   const ddir = typeof d === 'string' ? d : d.dir;
-  const yf = path.join(ddir, 'deliverable.yaml');
+  const yf = path.join(ddir, 'asset.yaml');
   fsu.writeYamlAtomic(yf, { ...(fsu.readYaml(yf, {}) ?? {}), code: 'B01', concept_board: [{ name: 'Bridged', refs: [sha] }, { name: 'Prism' }, { name: 'Upright cap' }, { name: 'Shoreline' }] });
   const built = await buildReviewDeck(slug, p);
   const b01 = built.data.assets.find((x) => x.code === 'B01');
@@ -116,7 +116,7 @@ test('review deck: a project look adds a Scene guide section (scene + colours, t
   const slug = ws.createClient('Sceneco');
   const p = ws.ensureProject(slug, 'Beach');
   const d = ws.deliverableDir(slug, p, 'S01', { title: 'Hero', create: true });
-  fsu.writeYamlAtomic(path.join(d, 'deliverable.yaml'), { code: 'S01', concept_board: [{ name: 'One' }] });
+  fsu.writeYamlAtomic(path.join(d, 'asset.yaml'), { code: 'S01', concept_board: [{ name: 'One' }] });
   const sha = importFile(pngFile(t.dir, 'scene.png')).sha;
   const looks = path.join(t.ws, 'clients', slug, 'projects', p, 'looks');
   fs.mkdirSync(looks, { recursive: true });
@@ -150,7 +150,7 @@ test('review deck: one asset can have a round entry per concept, each with its o
     const f = path.join(t.ws, 'clients', slug, 'projects', p, '_records', 'generations', `${g.id}.yaml`);
     fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
   }
-  const yf = path.join(ddir, 'deliverable.yaml');
+  const yf = path.join(ddir, 'asset.yaml');
   const ref = (id) => `${id}:0`;
   fsu.writeYamlAtomic(yf, { ...(fsu.readYaml(yf, {}) ?? {}), code: 'R01', rounds: [
     { round: 'Round 2', title: 'Glass lab', previous: ref(ids[0]), options: [ref(ids[2]), ref(ids[3])] },
@@ -198,7 +198,7 @@ test('review deck: rejected round options are left out; the team deck shows roun
   set(ids[5], 'refine');
   set(ids[6], 'approve');
   set(ids[7], 'select');
-  const yf = path.join(ddir, 'deliverable.yaml');
+  const yf = path.join(ddir, 'asset.yaml');
   fsu.writeYamlAtomic(yf, { ...(fsu.readYaml(yf, {}) ?? {}), code: 'T01', rounds: [
     { round: 'Round 2', previous: ref(ids[0]), options: [ref(ids[1]), ref(ids[2])] },
     { round: 'Round 3', previous: ref(ids[1]), options: [ref(ids[3]), ref(ids[4])] },
@@ -246,7 +246,7 @@ test('review deck: a direction with refs shows them on the left of every slide, 
     const f = path.join(t.ws, 'clients', slug, 'projects', p, '_records', 'generations', `${g.id}.yaml`);
     fsu.writeYamlAtomic(f, { ...fsu.readYaml(f), is_test: false });
   }
-  const yf = path.join(ddir, 'deliverable.yaml');
+  const yf = path.join(ddir, 'asset.yaml');
   fsu.writeYamlAtomic(yf, {
     ...(fsu.readYaml(yf, {}) ?? {}),
     code: 'G01',

@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { author, settings } from './config.mjs';
 import { StudioError } from './errors.mjs';
-import { sha256 } from './fsutil.mjs';
+import { readYaml, sha256 } from './fsutil.mjs';
 import { newId } from './ids.mjs';
 import { importFile, isImage, putMedia, readMedia } from './media.mjs';
 import { pickProvider } from './providers/index.mjs';
-import { addReview, findByRequestId, requireGeneration, withReview, writeGeneration } from './records.mjs';
+import { addReview, findByRequestId, nextVersion, requireGeneration, withReview, writeGeneration } from './records.mjs';
 import { skillVersions } from './skills.mjs';
 import { checkBudget, recordSpend } from './spend.mjs';
-import { SCRATCH, ensureProject, layout, resolveClient } from './workspace.mjs';
+import { SCRATCH, createAsset, ensureConcept, ensureProject, layout, requireAsset, resolveClient } from './workspace.mjs';
 
 // The one path that makes images. Every call — new image, edit, variation, upscale — checks the daily
 // limit, renders, stores the files by hash and writes one record with its inputs and lineage. Failed
@@ -78,6 +78,7 @@ export async function makeImage(input) {
     context_used = [],
     run_id = process.env.STACKED_RUN_ID ?? null,
     use_look = true,
+    based_on = null,
   } = input;
 
   if (!['new', 'edit', 'branch', 'upscale'].includes(mode)) throw new StudioError(`Unknown mode "${mode}".`);
@@ -90,6 +91,23 @@ export async function makeImage(input) {
 
   const repeated = findByRequestId(client, project, request_id);
   if (repeated) return { ...withReview(repeated), repeated: true };
+
+  // Which asset this image belongs to (docs/architecture.md). Edits, upscales and new directions stay in
+  // their source's asset. A new image names an existing asset, continues one (based_on), or, with no code,
+  // gets a new asset of its own. An unknown code is an error: an image never lands without an asset.
+  const basis = mode === 'new' && based_on ? requireGeneration(based_on) : prev;
+  if (mode === 'new' && basis && (basis.client !== client || basis.project !== project)) throw new StudioError(`Image ${based_on} belongs to another project.`);
+  let assetCode = mode === 'new' ? deliverable ?? basis?.deliverable ?? null : prev.deliverable ?? null;
+  let conceptSlug = concept ?? basis?.concept ?? null;
+  if (mode === 'new') {
+    if (concept) conceptSlug = ensureConcept(client, project, concept);
+    if (assetCode) {
+      const dir = requireAsset(client, project, assetCode);
+      assetCode = readYaml(layout.assetYaml(dir), {})?.code ?? assetCode;
+    } else {
+      assetCode = createAsset(client, project, { title: titleFor(concept, instruction, prompt), concept: conceptSlug ?? undefined }).code;
+    }
+  }
 
   const s = settings();
   const kind = mode === 'upscale' ? 'upscale' : 'image';
@@ -124,7 +142,9 @@ export async function makeImage(input) {
     parent_output: mode === 'edit' || mode === 'upscale' ? parent_output : null,
     branch_of: mode === 'branch' ? { id: prev.id, output: parent_output } : null,
     root: mode === 'edit' || mode === 'upscale' ? prev.root : id,
-    version: mode === 'edit' || mode === 'upscale' ? (prev.version ?? 1) + 1 : 1,
+    // Versions run per asset (v1 … vN, whatever made them); an image with no asset keeps its history's count.
+    version: assetCode ? nextVersion(client, project, assetCode) : mode === 'edit' || mode === 'upscale' ? (prev.version ?? 1) + 1 : 1,
+    based_on: basis ? { id: basis.id, version: basis.version ?? null } : null,
   };
   const base = {
     id,
@@ -132,8 +152,8 @@ export async function makeImage(input) {
     status: 'done',
     client,
     project,
-    deliverable: deliverable ?? prev?.deliverable ?? null,
-    concept: concept ?? (mode === 'edit' ? prev?.concept ?? null : null),
+    deliverable: assetCode,
+    concept: conceptSlug,
     ...lineage,
     instruction,
     what_changed,
@@ -250,4 +270,11 @@ export function wordDiff(a, b) {
   while (i < x.length) push('-', x[i++]);
   while (j < y.length) push('+', y[j++]);
   return out;
+}
+
+/** A short title for a new asset: the concept's name, else the first words of the request or prompt. */
+function titleFor(concept, instruction, prompt) {
+  if (concept) return String(concept);
+  const words = String(instruction || prompt || 'image').replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean);
+  return words.slice(0, 6).join(' ') || 'image';
 }

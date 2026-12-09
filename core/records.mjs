@@ -102,6 +102,17 @@ export function listGenerations({ client, project, limit = 50, includeTests = tr
   return out.sort(newestFirst).slice(0, limit);
 }
 
+/**
+ * The next version number for an asset: one more than the highest any image of that asset has had
+ * (regenerate, edit, upscale, new direction and adapt all count). Codes match without regard to case.
+ */
+export function nextVersion(client, project, code) {
+  const want = String(code).toLowerCase();
+  let max = 0;
+  for (const g of listGenerations({ client, project, limit: 1_000_000 })) if (String(g.deliverable ?? '').toLowerCase() === want) max = Math.max(max, g.version ?? 0);
+  return max + 1;
+}
+
 /** Every version that shares a history (same root), oldest first, with review status. */
 export function history(id) {
   const g = requireGeneration(id);

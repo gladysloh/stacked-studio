@@ -89,7 +89,7 @@ clients/<client>/projects/<project>/
 - **Asset codes.** Deck codes are kept. Otherwise the studio assigns `<prefix><NNN>`, using the project's prefix (or the client's default). Codes are stored upper-case and compared without regard to case.
 - **An unknown code is an error**, with suggestions. Nothing is written, so an image can never land without an asset.
 - **Versions run per asset:** `v1 … vN`. The deck's current visual is `v0`.
-- **Revisions stay in the asset.** Regenerate, edit, upscale, new direction and format adaptation all add the next version to the same asset. Each version records `based_on` (the version it came from) and `kind` (`new`, `regenerate`, `edit`, `upscale`, `branch` or `adapt`).
+- **Revisions stay in the asset.** Regenerate, edit, upscale, new direction and format adaptation all add the next version to the same asset. Each version records `based_on` (the version it came from). Its `kind` says how it was made (`image` for a new or regenerated image, `edit`, `upscale`, `branch`); an adapt is a `branch` with a new aspect.
 - **What makes a new asset:** only `asset_new`, or generating with no asset code.
 - **Products** are never copied into assets. An asset lists its product slugs, and the studio reads them from `products/`.
 
@@ -189,7 +189,7 @@ Each phase is approved before it starts.
 1. **Foundation.** *(done: `core/layout.mjs`, `core/schemas.mjs`, creation functions in `core/workspace.mjs`, enforced by `test/layout.test.mjs`)*
    - `core/layout.mjs`, the creation functions, the schemas, and the path-literal test.
    - Every writer moved onto them: organise, inbox, products, directions, records, batches, sections, deck import, review deck, Drive, the 3D Studio and stage apps.
-2. **Identity.**
+2. **Identity.** *(done: `concept_new`, `concept_list`, `asset_new`, `client_new`; `asset.yaml`; per-asset versions with `based_on`; unknown codes refused in `image_generate`, batches and inbox filing; `test/identity.test.mjs`. Deck sections become concepts in phase 4.)*
    - Concepts and `asset.yaml` (`deliverable.yaml` is still read).
    - Per-asset versions with `based_on`, and the unknown-code error.
    - `client_new`, `concept_new` and `asset_new`, and automatic assets.

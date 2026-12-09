@@ -4,7 +4,7 @@ import { StudioError } from './errors.mjs';
 import { readYaml, slugify, writeFileAtomic, writeYamlAtomic } from './fsutil.mjs';
 import { paths } from './paths.mjs';
 import { ClientSchema, ProjectSchema, writeMeta } from './schemas.mjs';
-import { CLIENT_DIRS, DIRS, FILES, GROUP_FOLDER, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, clientDir, codeOf, groupFolder, groupLabel, layout, projectDir, sameCode } from './layout.mjs';
+import { CLIENT_DIRS, CODE_PREFIX, DIRS, FILES, GROUP_FOLDER, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, assetCode, clientDir, codeOf, groupFolder, groupLabel, layout, prefixFromName, projectDir, sameCode } from './layout.mjs';
 
 // The one place that creates client, project and asset folders (docs/architecture.md). Paths come from layout.mjs.
 export { CLIENT_DIRS, DIRS, FILES, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, clientDir, codeOf, groupLabel, layout, projectDir };
@@ -13,6 +13,7 @@ export { CLIENT_DIRS, DIRS, FILES, PROJECT_RESERVED, SCRATCH, SCRATCH_PROJECT, c
 // Work without a client goes to clients/_scratch/projects/scratch/ with the same layout.
 
 export { ClientSchema, ProjectSchema };
+export { assetCode, prefixFromName };
 
 export function listClients() {
   const root = paths().clients;
@@ -167,7 +168,7 @@ export function deliverableDir(client, project, code, { title, group, create = f
   const parent = group ? path.join(projectDir(client, project), groupFolderName(client, project, group)) : projectDir(client, project);
   const dir = path.join(parent, name);
   fs.mkdirSync(dir, { recursive: true });
-  if (!fs.existsSync(layout.assetYaml(dir))) writeMeta('asset', layout.assetYaml(dir), { code: String(code), ...(group ? { group: String(group) } : {}), status: 'not_started' });
+  if (!fs.existsSync(layout.assetYaml(dir))) writeMeta('asset', layout.assetYaml(dir), { code: String(code), ...(title ? { title: String(title) } : {}), ...(group ? { group: String(group) } : {}) });
   return dir;
 }
 
@@ -221,4 +222,97 @@ export function ensureAsset(client, project, code, { title, group } = {}) {
 export function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+// ---- concepts: projects/<p>/concepts/<slug>/concept.yaml ----
+
+/** The project's concepts: [{ slug, dir, name, status, idea, … }]. */
+export function listConcepts(client, project) {
+  const base = layout.projectConcepts(client, project);
+  if (!fs.existsSync(base)) return [];
+  return fs
+    .readdirSync(base)
+    .filter((n) => !n.startsWith('.') && fs.existsSync(layout.conceptYaml(path.join(base, n))))
+    .sort()
+    .map((slug) => ({ slug, dir: layout.concept(client, project, slug), ...readYaml(layout.conceptYaml(layout.concept(client, project, slug)), {}) }));
+}
+
+/** Finds a concept by slug or name (any case), or null. */
+export function findConcept(client, project, ref) {
+  if (!ref) return null;
+  const want = String(ref).toLowerCase();
+  return listConcepts(client, project).find((c) => c.slug === slugify(ref) || String(c.name).toLowerCase() === want) ?? null;
+}
+
+/** A concept's folder: the existing one, or a new one (status `proposed` unless given). Returns its slug. */
+const assetSlug = (t) => deliverableSlug(t);
+
+export function ensureConcept(client, project, name, { idea, status = 'proposed', source = 'studio' } = {}) {
+  const hit = findConcept(client, project, name);
+  if (hit) return hit.slug;
+  const slug = assetSlug(name);
+  if (!slug) throw new StudioError('A concept needs a name.');
+  const dir = layout.concept(client, project, slug);
+  writeMeta('concept', layout.conceptYaml(dir), { name: String(name), status, ...(idea ? { idea } : {}), source, created: new Date().toISOString() });
+  return slug;
+}
+
+// ---- assets: the next code, and making one ----
+
+/** The prefix for a project's new asset codes: project.yaml code_prefix, else the client's, else from the client's name. */
+export function codePrefix(client, project) {
+  const p = readYaml(layout.projectYaml(client, project), {})?.code_prefix;
+  if (p && CODE_PREFIX.test(p)) return p;
+  const c = client === SCRATCH ? null : readYaml(layout.clientYaml(client), {});
+  if (c?.code_prefix && CODE_PREFIX.test(c.code_prefix)) return c.code_prefix;
+  return client === SCRATCH ? 'SCR' : prefixFromName(c?.name ?? client);
+}
+
+/** The next free code in a project for its prefix (ABC001, ABC002 …), counting archived assets too. */
+export function nextAssetCode(client, project) {
+  const prefix = codePrefix(client, project);
+  const re = new RegExp(`^${prefix}(\\d+)$`, 'i');
+  const archived = fs.existsSync(layout.projectArchive(client, project)) ? fs.readdirSync(layout.projectArchive(client, project)).map(codeOf) : [];
+  const used = [...listDeliverables(client, project).map((d) => d.code), ...archived].map((c) => Number(String(c).match(re)?.[1] ?? 0));
+  return assetCode(prefix, Math.max(0, ...used) + 1);
+}
+
+/** The group a new asset starts in: the project's first group, else "Working". */
+export function defaultGroup(client, project) {
+  return readYaml(layout.projectYaml(client, project), {})?.groups?.[0] ?? 'Working';
+}
+
+/**
+ * Makes a new asset: the next code (or the one given, if it's free), a folder <CODE>-<title> in its group
+ * folder and asset.yaml. A concept named here is made too when it doesn't exist. Returns { code, dir, concept }.
+ */
+export function createAsset(client, project, { code, title, group, concept, products } = {}) {
+  if (code && deliverableDir(client, project, code)) throw new StudioError(`Asset ${code} already exists.`, 'Leave out the code to get the next free one.');
+  if (code && !/^[A-Za-z0-9]+$/.test(code)) throw new StudioError(`"${code}" can't be an asset code: letters and digits only.`);
+  const c = (code ? String(code) : nextAssetCode(client, project)).toUpperCase();
+  const conceptSlug = concept ? ensureConcept(client, project, concept) : null;
+  const g = group ?? defaultGroup(client, project);
+  const dir = deliverableDir(client, project, c, { title: title || undefined, group: g, create: true });
+  const meta = readYaml(layout.assetYaml(dir), {}) ?? {};
+  writeMeta('asset', layout.assetYaml(dir), { ...meta, code: c, ...(title ? { title } : {}), group: g, ...(conceptSlug ? { concept: conceptSlug } : {}), ...(products?.length ? { products } : {}), created: new Date().toISOString() });
+  return { code: c, dir, concept: conceptSlug };
+}
+
+/** Finds an asset by code; when it's missing, a plain-words error with the closest codes. */
+export function requireAsset(client, project, code) {
+  const dir = deliverableDir(client, project, code);
+  if (dir) return dir;
+  const codes = listDeliverables(client, project).map((d) => d.code);
+  const want = String(code).toUpperCase();
+  const score = (c) => {
+    const a = c.toUpperCase();
+    let s = 0;
+    while (s < a.length && a[s] === want[s]) s++;
+    return s - Math.abs(a.length - want.length) * 0.1;
+  };
+  const close = codes.sort((a, b) => score(b) - score(a)).slice(0, 3);
+  throw new StudioError(
+    `There's no asset ${code} in ${project}.`,
+    `${close.length ? `Did you mean ${close.join(', ')}? ` : ''}To make a new asset, leave out the code (the studio picks the next one) or use asset_new.`
+  );
 }

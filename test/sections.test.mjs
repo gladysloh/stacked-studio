@@ -19,7 +19,7 @@ async function project() {
     const dir = ws.deliverableDir(slug, p, code, { create: true, title: 'serum' });
     // a: shared by D01+D02 (a section), b: shared by all three, c: D01 only
     const files = [...(code !== 'D03' ? [{ sha: a.sha, role: 'mood', slide: 5 }] : []), { sha: b.sha, role: 'overview', slide: 9 }, ...(code === 'D01' ? [{ sha: c.sha, role: 'lighting', slide: 6 }] : [])];
-    writeYamlAtomic(path.join(dir, 'deliverable.yaml'), { code, files });
+    writeYamlAtomic(path.join(dir, 'asset.yaml'), { code, files });
   }
   return { ws, slug, p, a, b, c };
 }
@@ -49,5 +49,5 @@ test('saveSections replaces a source\'s earlier sections, and readable copies go
   const { organiseClient } = await import('../core/organise.mjs');
   organiseClient(slug);
   assert.ok(fs.existsSync(path.join(t.ws, 'clients', slug, 'projects', p, 'references', 'hero-series', 'mood-01.png')));
-  assert.ok(fs.existsSync(path.join(t.ws, 'clients', slug, 'projects', p, 'D01-serum', 'deliverable.yaml')));
+  assert.ok(fs.existsSync(path.join(t.ws, 'clients', slug, 'projects', p, 'D01-serum', 'asset.yaml')));
 });

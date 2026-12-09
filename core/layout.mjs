@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { paths } from './paths.mjs';
 
@@ -14,7 +15,9 @@ export const SCRATCH_PROJECT = 'scratch';
 export const FILES = {
   client: 'client.yaml',
   project: 'project.yaml',
-  asset: 'deliverable.yaml', // becomes asset.yaml in phase 2 (the old name stays readable)
+  asset: 'asset.yaml',
+  assetLegacy: 'deliverable.yaml', // assets made before asset.yaml: still read and written in place
+  concept: 'concept.yaml',
   brief: 'brief.md',
   brand: 'brand.md',
   direction: 'direction.yaml',
@@ -72,6 +75,8 @@ export const DIRS = {
   scene: 'scene',
   views: 'views',
   stage: 'stage',
+  video: 'video',
+  work: 'work',
 };
 
 /** Folders inside a project that are never assets. */
@@ -171,8 +176,19 @@ export const layout = {
   batch: (c, p, id) => path.join(projectDir(c, p), DIRS.records, DIRS.batches, `${id}.yaml`),
   promptReads: (c, p) => path.join(projectDir(c, p), DIRS.records, FILES.promptReads),
 
+  // concepts: projects/<p>/concepts/<slug>/concept.yaml (+ references/, video/)
+  concept: (c, p, slug) => path.join(projectDir(c, p), DIRS.concepts, slug),
+  conceptYaml: (conceptDir) => path.join(conceptDir, FILES.concept),
+  conceptReferences: (conceptDir) => path.join(conceptDir, DIRS.references),
+  conceptVideo: (conceptDir) => path.join(conceptDir, DIRS.video),
+
   // asset (by its folder: assets can sit in a group folder)
-  assetYaml: (assetDir) => path.join(assetDir, FILES.asset),
+  /** The asset's record: asset.yaml, or deliverable.yaml for an asset made before it (kept in place). */
+  assetYaml: (assetDir) => {
+    const legacy = path.join(assetDir, FILES.assetLegacy);
+    return fs.existsSync(legacy) && !fs.existsSync(path.join(assetDir, FILES.asset)) ? legacy : path.join(assetDir, FILES.asset);
+  },
+  assetVideo: (assetDir) => path.join(assetDir, DIRS.video),
   assetBrief: (assetDir) => path.join(assetDir, FILES.brief),
   assetDirection: (assetDir) => path.join(assetDir, FILES.direction),
   assetReferences: (assetDir) => path.join(assetDir, DIRS.references),
@@ -229,5 +245,11 @@ export const codeOf = (folder) => String(folder).match(/^([A-Za-z0-9]+)/)?.[1] ?
 export const GROUP_FOLDER = /^\d{2}[ _-]/;
 /** "01 Working" → "Working". */
 export const groupLabel = (folder) => String(folder).replace(/^\d{2}[ _-]+/, '').trim() || String(folder);
+/** A code prefix: 1–6 capital letters. */
+export const CODE_PREFIX = /^[A-Z]{1,6}$/;
+/** "Acme Beauty" → "ACM" (letters only): the default prefix for a client's asset codes. */
+export const prefixFromName = (name) => (String(name ?? '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'A');
+/** "ABC", 7 → "ABC007". */
+export const assetCode = (prefix, n) => `${prefix}${String(n).padStart(3, '0')}`;
 /** "Working", 1 → "01 Working". */
 export const groupFolder = (n, group) => `${String(n).padStart(2, '0')} ${group}`;

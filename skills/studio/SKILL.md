@@ -46,6 +46,7 @@ Creative work is not a line. Don't push anyone through research, a brief or conc
 
 ## Client or no client
 - No client named → work without one. Everything goes to `clients/_scratch/`.
+- A brand the studio doesn't know → ask once ("New client Acme?"), then `client_new`. Concepts: `concept_new`. A new asset: `asset_new`, or `image_generate` with no code (it makes the next asset itself). Folders are made by these tools; never make them by hand.
 - A client named → call `client_context` with the client and what you're about to make. Follow **approved** rules (brand.md). Treat **source** items as the client's facts, and **draft** / **unverified** items as hints — say when you rely on one. Pass what you used as `context_used`.
 - Projects: pass `project` (created if new). For deck-based work, pass `deliverable` (e.g. `D01`); its brief is in `clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/brief.md` (or directly in the project when it has no groups).
 
@@ -76,7 +77,7 @@ For deck deliverables, every new image is made **fresh** with `image_generate`, 
 1. Take that version's exact prompt from its record (`history`, or `_records/generations/<id>.yaml` → `prompt`), with its inputs (packshots) and model.
 2. Change only the words for what the person named, by **replacing** the old detail where it is (swap the word, rewrite that one sentence), never by appending a correction or a "not …" line. The prompt must read as if written fresh with the new requirement; every other line stays exactly as it was. Describe what you want, not what it shouldn't be; add a negative only when the model keeps ignoring that point.
 3. Show the changed sentence before → after and the full prompt in chat, and wait for approval.
-4. Generate a new image with `image_generate` (a new version; the old one stays in history), with the same inputs and model.
+4. Generate a new image with `image_generate` with `based_on: <that version's id>`, the same inputs and model: it becomes the asset's next version and the link is kept (the old one stays in history).
 Write a new prompt from scratch only for a new direction, or when the person asks for one. Use `image_edit` only when the person explicitly says to edit that image.
 
 ## Review deck

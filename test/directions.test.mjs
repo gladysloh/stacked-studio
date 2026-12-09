@@ -15,7 +15,7 @@ async function setup(name) {
   const dir = ws.deliverableDir(slug, p, 'ABC021', { title: 'Bow', create: true });
   const visual = importFile(pngFile(t.dir, `${name}-visual.png`, [240, 190, 200])).sha;
   const light = importFile(pngFile(t.dir, `${name}-light.png`, [250, 230, 235])).sha;
-  fsu.writeYamlAtomic(path.join(dir, 'deliverable.yaml'), {
+  fsu.writeYamlAtomic(path.join(dir, 'asset.yaml'), {
     code: 'ABC021',
     section: 'GIFTING SERIES',
     files: [
@@ -108,7 +108,7 @@ test('directions: the draft deck gets a group page, then one CONCEPT BOARD page 
   const { buildSections } = await import('../core/decks/review-deck.mjs');
   const { slug, p, dir } = await setup('Deckdir');
   // A/B/C directions are replaced by the one concept.
-  const yf = path.join(dir, 'deliverable.yaml');
+  const yf = path.join(dir, 'asset.yaml');
   fsu.writeYamlAtomic(yf, { ...fsu.readYaml(yf, {}), concept_board: [{ name: 'A' }, { name: 'B' }] });
   d.seedDirection(slug, p, 'ABC021');
   d.saveDirection(slug, p, 'ABC021', { locked: ['One pink bow'] });
