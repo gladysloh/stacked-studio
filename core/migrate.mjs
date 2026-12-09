@@ -51,6 +51,14 @@ function moveFile(from, to) {
   fs.renameSync(from, to);
 }
 
+/** A referenced file, or the one file of that name elsewhere in the asset folder (moved to an archive). */
+function findRef(assetDir, ref) {
+  const f = path.isAbsolute(ref) ? ref : path.join(assetDir, ref);
+  if (fs.existsSync(f)) return f;
+  const hits = walkFiles(assetDir).filter((x) => path.basename(x) === path.basename(ref));
+  return hits.length === 1 ? hits[0] : null;
+}
+
 /** Lists (dry run) or applies the migration for one client. */
 export function migrateClient(client, { apply = false } = {}) {
   if (client === SCRATCH) throw new StudioError('Scratch has no deck work to migrate.', 'studio check _scratch shows what to tidy there.');
@@ -89,8 +97,8 @@ export function migrateClient(client, { apply = false } = {}) {
           if (!Array.isArray(entry?.refs)) continue;
           entry.refs = entry.refs.map((r) => {
             if (SHA.test(String(r))) return r;
-            const f = path.isAbsolute(r) ? r : path.join(d.dir, r);
-            if (!fs.existsSync(f)) {
+            const f = findRef(d.dir, r);
+            if (!f) {
               steps.missing_refs.push({ asset: d.code, ref: r });
               return r;
             }
@@ -123,12 +131,22 @@ export function migrateClient(client, { apply = false } = {}) {
     }
 
     // 2. Deck sections → concepts, and each asset's concept link.
+    // The deck can repeat a section (two overview slides with the same assets): one concept, named by the first.
+    const merged = new Map();
     for (const sec of readSections(client, p.slug)) {
+      const key = [...new Set((sec.codes ?? []).map((c) => String(c).toUpperCase()))].sort().join(',') || sec.name;
+      const m = merged.get(key);
+      if (m) {
+        m.images = [...(m.images ?? []), ...(sec.images ?? [])];
+        m.also = [...(m.also ?? []), sec.name];
+      } else merged.set(key, { ...sec });
+    }
+    for (const sec of merged.values()) {
       const codes = (sec.codes ?? []).map((c) => String(c).toUpperCase());
       const found = codes.filter((c) => byCode.has(c));
       const refs = [...new Map((sec.images ?? []).filter((im) => im.sha).map((im) => [im.sha, { sha: im.sha, role: im.role ?? 'mood' }])).values()];
       const exists = findConcept(client, p.slug, sec.name);
-      steps.concepts.push({ project: p.slug, concept: sec.name, assets: found.length, refs: refs.length, ...(codes.length > found.length ? { no_folder: codes.filter((c) => !byCode.has(c)) } : {}), ...(exists ? { exists: true } : {}) });
+      steps.concepts.push({ project: p.slug, concept: sec.name, ...(sec.also ? { merged: sec.also } : {}), assets: found.length, refs: refs.length, ...(codes.length > found.length ? { no_folder: codes.filter((c) => !byCode.has(c)) } : {}), ...(exists ? { exists: true } : {}) });
       if (!apply) continue;
       const slug = ensureConcept(client, p.slug, sec.name, { status: 'chosen', source: 'deck' });
       const cfile = layout.conceptYaml(layout.concept(client, p.slug, slug));
@@ -173,7 +191,7 @@ export function migrateClient(client, { apply = false } = {}) {
 
   // 5. Leftovers.
   for (const f of walkFiles(root)) {
-    if (!JUNK(path.basename(f))) continue;
+    if (!JUNK(path.basename(f)) || rel(f).split('/').includes(DIRS.threeD)) continue; // 3d/ is the person's (Blender may be open)
     steps.junk.push(rel(f));
     if (apply) fs.rmSync(f, { force: true });
   }
@@ -215,7 +233,7 @@ export function renderMigration(r) {
   const lines = [
     `${r.applied ? 'Migrated' : 'Dry run (nothing changed)'}: ${r.client}${r.backup ? ` · backup in ${r.backup}` : ''}`,
     `  Record pointers updated (deck board refs → image ids, prompt files → work/): ${s.refs_to_ids}`,
-    `  Deck sections that become concepts: ${s.concepts} (${r.steps.concepts.map((c) => `${c.concept} · ${c.assets} assets`).join('; ')})`,
+    `  Deck sections that become concepts: ${s.concepts} (${r.steps.concepts.map((c) => `${c.concept} · ${c.assets} assets${c.merged ? ` (+ ${c.merged.join(', ')})` : ''}`).join('; ')})`,
     `  experiments/ folders renamed to work/: ${s.experiments_to_work}`,
     `  Your files moved out of studio folders into work/: ${s.hand_files_to_work}`,
     `  Leftover files removed: ${s.leftovers_removed}`,
