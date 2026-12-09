@@ -20,14 +20,16 @@ metadata:
 | `style` | a photograph to match | photographic treatment only | optional |
 | `reference` | ingredient or material photo | that one element's look; say which in the note | optional |
 
-Never give two images authority over the same thing. A composite of real packshots *is* the product source: don't add a packshot next to it (it made the model redraw every product).
+Never give two images authority over the same thing. A composite of real packshots *is* the product source and the **only** input: don't add a packshot next to it (it made the model redraw every product). Check the inputs before generating.
 
 Notes, e.g. `[Image 1]: lookdev render — geometry, camera, light direction and material types; render as real photography` and `[Image 2]: product photo — how the product looks; never for position, angle or size`.
 
-Upload order: the render first, then one packshot per product.
+Upload order: the render first, then one packshot per product (not with a packshot composite: that goes alone).
+
+Boxes or outlines drawn on a background are ignored as placement guides (the model redraws the frame). For exact placement, build a composite locally (`media_run` `cutout` + Photoshop/Figma) and use it as the layout.
 
 ## 2. Prompt
-Write it with `image-prompt-craft` → "Prompting from a lookdev render" (Locked / Guided / Enhanced and the template). Label text comes from `product.yaml` `label_text`. Format (`aspect`, `size`) from the deliverable direction, else the deck default.
+Write it with `image-prompt-craft` → "Prompting from a lookdev render" (Locked / Guided / Enhanced and the template), in this order: geometry → labels → materials → how materials take light → environment light → photo treatment. Describe what the light does (highlights, reflections, shadows), not only where it comes from. Label text comes from `product.yaml` `label_text`. Format (`aspect`, `size`) from the deliverable direction, else the deck default.
 
 ## 3. Approve, then generate
 Show the prompt and inputs; generate only after the person approves. `image_generate` with `deliverable`, `concept`, `instruction` (their words), the inputs above, model Nano Banana Pro, `n` as asked (say the cost).

@@ -247,28 +247,6 @@ When generating N shots of the same product in the same style, vary the followin
 
 ---
 
-## prompts.json Output Format
+## Saving the prompts
 
-```json
-{
-  "brand": "Brand Name",
-  "product": "Product Name (as in products.json)",
-  "style_reference": "Brief description of the style references provided",
-  "generated_at": "ISO timestamp",
-  "prompts": [
-    {
-      "shot_number": 1,
-      "shot_name": "overhead-marble-isolation",
-      "prompt": "Full prompt text: Style Descriptor + product description + shot variation...",
-      "aspect_ratio": "1:1",
-      "needs_product_images": true,
-      "product_image_files": ["product-filename.jpg"],
-      "notes": "What this shot is going for — angle, any specific details to check"
-    }
-  ]
-}
-```
-
-`shot_name` should be a short slug describing the specific shot (e.g. `overhead-dark-concrete`, `45-degree-warm-window`, `flatlay-with-botanical`, `closeup-label-detail`). Shot numbers are sequential starting at 1 across all products if multiple products are requested.
-
-**Important:** `product_image_files` must only reference filenames that exist in `products.json`. Never invent filenames. If a product from `products.json` has multiple images saved, include all relevant ones (up to 3) for better product fidelity.
+To plan several shots at once, save each prompt as an item with `batch_save` (see the `deck-batch` pipeline).

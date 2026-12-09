@@ -32,7 +32,7 @@ export default {
 
   media_run: {
     title: 'Media tools',
-    description: 'Runs a local media tool (Python, optional): cutout, palette, ocr, image_info, video_probe… Call with tool "list" to see what is installed.',
+    description: 'Runs a local media tool (Python, optional): cutout, palette, image_info, trim, crop, rotate, thumbnail, layout_guide, blank_check, dhash. Call with tool "list" to see what is installed.',
     input: { tool: z.string(), args: z.record(z.string(), z.any()).optional() },
     run: async ({ tool, args = {} }) => {
       const { runMedia, listMedia } = await import('../py.mjs');

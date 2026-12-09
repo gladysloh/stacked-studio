@@ -37,16 +37,16 @@ Scale the margins proportionally for other pixel sizes.
 Going between neighbours (4:5 ↔ 1:1) changes little. Going across bands (4:5 → 16:9 or 9:16) needs a new layout.
 
 ## How to make another format in the studio
-The studio doesn't crop or extend images yet, so every format is a **recompose**: a new image composed for that format.
-1. Call `image_generate` with `image_edit` (mode `branch`) set to the approved image (a new direction from it) and the new `format`.
-2. Start from the approved image's prompt, word for word. Change only the composition line for the new layout, and name the safe area ("keep the product between 13% from the top and 17% from the bottom, clear of phone UI").
-3. Pass the approved image's file as the first reference, with the note "keep this product, camera height, light, surface and palette", followed by the same product shots.
-4. Set `what_changed` to the format, for example "9:16 version of v3".
+`adapt_plan` (`id`, `formats`) gives each size an `action`: `resize` or `crop` (with the crop box) where the size allows, `recompose`, or `layout` (Figma) for extreme banners.
+For each **recompose** size:
+1. Call `image_edit` with `id` = the approved image, mode `branch`, `aspect` = the plan's `model_aspect`, and `prompt` from the plan's `prompt_hint`. The source image is passed automatically.
+2. Adjust the hint only for the composition line and the safe area ("keep the product between 13% from the top and 17% from the bottom, clear of phone UI").
+3. Set `what_changed` to the format, for example "9:16 version of v3".
 
 Never enlarge the product to fill a bigger frame; keep it inside the safe box (at most 98% of it) and let the background fill the rest.
 
 ## Check (pass/fail)
-Open each new format and check:
+Read each new format with the Read tool and check:
 - every critical element is inside the margins;
 - no critical elements overlap;
 - in 9:16, nothing critical sits in the top 13% or bottom 17%.

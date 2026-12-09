@@ -49,7 +49,7 @@ export default {
 
   drive_push_versions: {
     title: 'Put every version on Drive',
-    description: "Uploads every version of a project that isn't on Drive yet into <project>/01_Generated/<CODE>/ (or 02_Rejected / 03_Final by status), and moves saved ones whose status changed. Safe to run again.",
+    description: "Uploads every version of a project that isn't on Drive yet into <project>/01_Generated/<CODE>/ (or 02_Rejected / 03_Selected / 04_Submitted / 05_Final by status), and moves saved ones whose status changed. Safe to run again.",
     input: { client: z.string(), project: z.string() },
     run: async ({ client, project }) => {
       const c = resolveClient(client);

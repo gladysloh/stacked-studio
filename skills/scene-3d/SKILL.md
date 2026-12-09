@@ -22,13 +22,18 @@ Scripts (`py/blender/`, run headless with `<blender> -b <scene.blend> --python <
 
 Never overwrite a `.blend` you were given: every script saves to a new path.
 
+**Work in one file.** Keep one working scene, render and layout per deliverable and overwrite them on each tweak; save a numbered copy only when the person approves one or asks to keep it.
+
+## 3D Studio (main entry)
+`studio scene [CODE]` (in the background; it prints a local link) opens the deliverable's set as a live 3D photo shoot, in this order: environment → products → camera on a tripod → light fixtures → saved shots. Products and groups move directly with gizmos; the studio view and the camera preview sit side by side. The set saves to `3d/scene.json`, renders to `3d/renders/`. For a Blender scene you already have, use `studio stage <scene.blend>` (Align, step 2).
+
 ## Before
-- The product has `model_3d.status: approved` (`product-3d`). Pending → say so and get it approved first.
+- The product has `model_3d.status: approved` (`product-3d`: clay, then materials approved). Pending → say so and get it approved first.
 - Format from the deliverable: `client_context` (query: the code) → direction `deliverable.aspect` / `size`; no direction → the deck default (4:5, 2K). Never hard-code it.
 - The brief, deck comments and references say what must be in the scene (props, ingredients, surfaces) and where the light comes from.
 
 ## C — Compose
-1. Start from a saved scene in the deliverable or a new one with the product model imported. Deliverable 3D folders: `3d/scene/` (the current approved scene + its render), `3d/<topic>/` (lookdev or other trials, one folder per topic, the chosen one marked `chosen-…`), `3d/archive/` (earlier builds). Older deliverables may still use `references/3d-scene/`.
+1. Start from a saved scene in the deliverable or a new one with the product model imported. Deliverable 3D folders (`projects/<p>/NN <group>/<CODE>-<name>/3d/`): `scene.json` + `renders/` (the 3D Studio's set and its renders), `3d/scene/` (the current approved Blender scene + its render), `3d/<topic>/` (lookdev or other trials, one folder per topic, the chosen one marked `chosen-…`), `3d/archive/` (earlier builds). Older deliverables may still use `references/3d-scene/`. Never move files inside `3d/`: Blender finds textures by their place next to the `.blend`.
 2. Build props simply; **every key element named in the brief must exist**, even as a placeholder (two leaf shapes for tea leaves, a curve for kelp). The AI should never have to infer that something exists.
    - **Organic things (fruit, foliage, food, sand patterns, water, foam) are abstract stand-ins**: simple blobs, spheres, chains or flat shapes in one clear, flat colour, at the right position and rough volume. Don't model their detail or surface: the model copies a modelled surface (a carved CG sand came back as CG sand), while a stand-in that the prompt names as a stand-in gets replaced by the real thing.
    - Products are never rescaled in the scene. Before rendering, list each product's measured size; the sizes next to each other must look right, because that's exactly what the AI keeps.

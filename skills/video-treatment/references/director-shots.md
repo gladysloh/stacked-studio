@@ -1,6 +1,6 @@
 # Director's shot vocabulary
 
-Read this in Phase B while building the storyboard. The point of a storyboard is *variety that cuts together* — a sequence where each shot does a different job and the differences create rhythm. A set of six hero shots at the same ¾ eye-level is a contact sheet, not a film.
+Read this at the Shot list step while building the storyboard. The point of a storyboard is *variety that cuts together* — a sequence where each shot does a different job and the differences create rhythm. A set of six hero shots at the same ¾ eye-level is a contact sheet, not a film.
 
 Use this as a menu, not a checklist. Pick the shots the *idea* needs; don't force one of each.
 
@@ -29,7 +29,7 @@ These are notes *for the editor* — this skill renders stills; the video-editor
 
 ## Angle variety — the cheap win
 
-If every beat is shot at the same height and distance, the film feels static even with motion on top. The fastest way to make a sequence feel directed is to **change the camera's relationship to the subject between beats**: a wide establish → a low heroic push → a tight macro on the action → a high-angle cutaway to the result reads as a *crafted* sequence even though the subject never changed. Bake the angle into each beat's render prompt (Phase C) so the vibe KV already carries it.
+If every beat is shot at the same height and distance, the film feels static even with motion on top. The fastest way to make a sequence feel directed is to **change the camera's relationship to the subject between beats**: a wide establish → a low heroic push → a tight macro on the action → a high-angle cutaway to the result reads as a *crafted* sequence even though the subject never changed. Bake the angle into each beat's keyframe prompt (Keyframes step) so the keyframe already carries it.
 
 ## Rhythm
 

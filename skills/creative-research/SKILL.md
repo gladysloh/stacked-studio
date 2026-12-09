@@ -26,8 +26,8 @@ Keep only references with a clear **take**, meaning one specific thing to borrow
 
 ## 3. Save and tag
 1. `moodboard_save` with the board name, `for` (what it's for), `notes` (what the set says), and items with `title`, `url`, `image_url`, `take`, `subject`, and `shots` when you already know them.
-2. It returns `untagged` images. **Open each one** and call `reference_tag` with the shot ids it clearly shows: angle, placement, lighting, surface, motion, pose, hands, framing. Usually 2–4 ids. Tag only what you can see, and look the ids up with `shot_library` if unsure. Tagged images become the team's examples in the shot library.
-3. Without a client, boards go to scratch. Client boards are private and travel with `studio client sync`.
+2. It returns `untagged` images. **Read each one** (Read tool) and call `reference_tag` with the shot ids it clearly shows: angle, placement, lighting, surface, motion, pose, hands, framing. Usually 2–4 ids. Tag only what you can see, and look the ids up with `shot_library` if unsure. Tagged images become the team's examples in the shot library.
+3. Without a client, boards go to scratch. Client boards are private and travel with `client_sync` (`studio client sync`).
 
 ## 4. Report
 In a few lines:
@@ -35,7 +35,7 @@ In a few lines:
 - the gaps worth owning, and the clichés to avoid;
 - the board's location.
 
-Offer the next step (concepts, or a first image using the best references as `style` / `reference` inputs by `sha`). Research is unverified context: never write it into brand.md.
+Offer the next step (concepts, or a first image). References are studied and described in words; for client work they aren't passed as inputs unless the person asks. Without a client, the best ones can be `style` / `reference` inputs by `sha`. Research is unverified context: never write it into brand.md.
 
 ## Visual boards in Figma
 With the Figma tools connected, follow `kv-layout` → Visual moodboards.

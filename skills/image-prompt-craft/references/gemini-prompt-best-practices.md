@@ -65,9 +65,9 @@ Pro / Nano Banana 2 reads top-to-bottom and weights the front of the prompt more
 2. Format / aspect ratio            — e.g. "9:16 vertical format"
 3. Subject + product description    — exact packaging, materials, finish, details
 4. Composition                      — angle, placement, arrangement, framing
-5. Background                       — surface, colour (hex), texture, depth
+5. Background                       — surface, colour in words, texture, depth
 6. Lighting                         — source, direction, quality, temperature
-7. Brand constraints                — palette, hex values, mandatory visual elements
+7. Brand constraints                — palette in words (no hex), mandatory visual elements
 8. Negative instructions            — what to suppress (explicit > vague)
 ```
 
@@ -130,7 +130,7 @@ Photographic and cinematic terminology guides composition directly.
 ## Reference Images
 
 ### Gemini 3.1 Flash supports up to 10 reference images
-All `product_image_files` entries are passed before the prompt text, in order.
+`image_generate` passes the `inputs[]` images (each with a `role`: product, reference, style, person, layout) before the prompt text, in order. Put `product` inputs first.
 
 ### Two roles: product reference vs style reference
 When passing multiple reference images, explicitly label their roles in the prompt:
@@ -265,7 +265,7 @@ Real failure modes observed across iteration sessions, with the workaround that 
 
 **Evidence:** observed in the trio shot session — the long-label tube tube label cycled through ACITVE / ACTVIE / AVTIVE / ACIVTE / SMOOTHINGS / SMOOTHNING / CKEAM / CRENM across iterations whenever a parent shot was passed as style ref. Pure-prompt + product cutouts gave clean labels every time.
 
-**Workaround:** for text-sensitive iterations, pass ONLY product cutouts as `product` inputs and describe everything else in the prompt. Do NOT pass the parent shot as `--style-ref`. If a deliverable lands with a typo, run `image_edit` with a delta like *"correct the [tube/jar/bottle] label so it reads '[exact canonical text]' clearly, no typos"* — non-destructive to composition.
+**Workaround:** for text-sensitive iterations, pass ONLY product cutouts as `product` inputs and describe everything else in the prompt. Do NOT pass the parent shot as an input with role `style` or `reference`. If a deliverable lands with a typo, run `image_edit` with a delta like *"correct the [tube/jar/bottle] label so it reads '[exact canonical text]' clearly, no typos"* — non-destructive to composition.
 
 ### Dramatic camera angles need a visual anchor
 

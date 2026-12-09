@@ -14,4 +14,4 @@ metadata:
 3. Open all outputs, number them 1..n in your reply (they are outputs 0..n-1).
 4. Refine the one the person names: `image_edit` mode `edit`, `output` = their number − 1, prompt = only the change.
 5. `image_compare` original vs refined. Report the differences.
-6. When the person approves: `review` `approve`, then `drive_save` (it goes to the client's folder under `Studio/<project>/` and the link is recorded). If Google isn't connected or the client has no Drive folder, say the one fix (`studio connect google` / `studio drive init <client>`) and give the local file path.
+6. When the person approves: `review` `approve`, then `organise_folders` right away (local copies first), then `drive_save` in the background, never blocking the reply (it goes to the project's status folder on Drive, e.g. `05_Final/<CODE>/`, and the link is recorded). If Google isn't connected or the client has no Drive folder, say the one fix (`studio connect google` / `studio drive init <client>`) and give the local file path.

@@ -1,6 +1,6 @@
 ---
 name: deck-batch
-description: Make new images for several deliverables at once from the client's working deck — each with its own prompt and 1–3 variations chosen from its comments and feedback — with every prompt approved on one Prompt Review page, then all generated in parallel. Use when the person wants a round of assets done together ("do ABC002, ABC004 and ABC005", "everything in Working with open comments", "regenerate these four with the feedback").
+description: Make new images for several deliverables at once from the client's working deck — each with its own prompt and 1–3 variations chosen from its comments and feedback — with every prompt approved in the chat, then all generated in parallel. Use only when the person asks for a batch ("do ABC002, ABC004 and ABC005", "everything in Working with open comments", "regenerate these four with the feedback"); otherwise work one asset at a time.
 metadata:
   area: campaign
   version: "1.0.0"
@@ -10,7 +10,7 @@ metadata:
 
 # A batch of deliverables from the working deck
 
-Everything in `studio` → "Making a deliverable's image: always fresh" still applies to each item. This pipeline only changes the rhythm: write every prompt first, approve them together, generate together.
+Everything in `studio` → "Making a deliverable's image: always fresh" still applies to each item. This pipeline only changes the rhythm: write every prompt first, approve them together, generate together. Use it only when the person asks for a batch; by default go one asset at a time (prompt → approve → generate → check).
 
 ## 1. Pick the deliverables
 Take the codes the person names. For "everything with open comments" or "everything in Working", re-sync the working deck (`deck_import` with no link) and list the candidates with their comment in one line each, then confirm the list before writing prompts.
@@ -31,9 +31,9 @@ Per code:
 6. `feedback` = the comment(s) the item answers, in a line. `instruction` = the person's words.
 
 ## 3. Save and show — nothing is generated yet
-`batch_save` with all items (defaults: model `gemini-3-pro-image`, size `2K`, aspect `4:5` unless the brief says otherwise). Then publish **one Prompt Review page** (Artifact) with, per item: code, the feedback it answers, before → after with the changed words highlighted (regenerates) or the full prompt (fresh), the input packshots by name, `n`; and at the top the total images and the estimate from `batch_save`.
+`batch_save` with all items (defaults: model `gemini-3-pro-image`, size `2K`, aspect `4:5` unless the brief says otherwise). Then show the prompts **in the chat**: at the top the total images and the estimate from `batch_save`; per item: code, the feedback it answers, before → after with the changed words marked (regenerates) or the full prompt (fresh), the input packshots by name, `n`.
 
-Give the link and wait. Edits come back per code: update only those items with `batch_save` (`id` + the changed items), republish the page, wait again. When the person approves, `batch_save` with `approve: true`.
+Wait. Edits come back per code: update only those items with `batch_save` (`id` + the changed items), show the changed prompts again, wait again. When the person approves, `batch_save` with `approve: true`.
 
 ## 4. Generate
 `image_batch` with the batch id (concurrency 3 by default). It makes every item, refreshes the local folders immediately, and starts the Drive upload and review-deck redraw (`redraw` = the batch's codes) in the background. When it's done, add each item's new versions to its `deliverable.yaml` `rounds` entry as `options`, with the reference it followed in `refs`, then `review_deck` (target draft, `redraw` = those codes), so each round slide shows the previous version, the reference and 3 options (`review-deck` skill, Revision rounds).

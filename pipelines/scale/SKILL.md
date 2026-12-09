@@ -14,7 +14,7 @@ metadata:
 | Step | Skill | Checkpoint |
 |---|---|---|
 | 0 Inputs | `product-3d` step 1 | real dimensions with a source for each number; front + second-angle photo; a sketch, reference or a few sentences for the composition |
-| **S** Shape | `product-3d` — skip when `model_3d.status: approved` | the person approves the check views; measured size listed next to the real size |
+| **S** Shape | `product-3d` — skip when `model_3d.status: approved` | 1. **clay** (geometry only, ortho overlay + wireframe; measured size next to the real size) approved; 2. **materials** (shaders, decal labels) approved. No scene or AI image before both |
 | **C** Compose | `scene-3d` | — |
 | **A** Align | `scene-3d` | packshot can supply the angle |
 | **L** Lock | `scene-3d` → lookdev render in `references/` | the person sees the render |
@@ -22,6 +22,8 @@ metadata:
 | Validate | `layout-to-image` | ratio, relative sizes, 50 % overlay on the render; fail → one sentence about that object only, or paste the real packshot |
 
 Steps S–L run locally in Blender and cost nothing. Only E costs money, after approval.
+
+While iterating, overwrite one working model, scene, render and layout; save a numbered copy only when the person approves one.
 
 Without 3D (a composite or mockup is the layout), start at E.
 

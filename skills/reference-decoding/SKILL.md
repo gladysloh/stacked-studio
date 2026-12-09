@@ -41,6 +41,6 @@ Merge them into one spec per dimension. Note where they agree and where they con
 You can take only some headings from a reference (say its camera and lighting, but not its surface). Use only the borrowed headings, and never the reference's subject: the deliverable's own product replaces it.
 
 ## Keep it
-A reference's description doesn't change. Reuse it for every image in the same conversation. When a style reference defines a client's look, suggest its style descriptor as client knowledge (a draft note in `clients/<client>/knowledge/` (`status: draft`), kind `brand`) so it's kept as a draft for the person to approve.
+A reference's description doesn't change. Reuse it for every image in the same conversation. When a style reference defines a client's look, suggest its style descriptor as client knowledge (a draft note in `clients/<client>/brand/notes/` (`status: draft`), kind `brand`) so it's kept as a draft for the person to approve.
 
 Used by [image-prompt-craft](../image-prompt-craft/SKILL.md) and, for label checks, [creative-qa](../creative-qa/SKILL.md).

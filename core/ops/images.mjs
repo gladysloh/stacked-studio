@@ -117,7 +117,7 @@ export default {
     description:
       'Creates or updates a batch: several deliverables (and variations) to make in one go, one item per prompt. Nothing is generated. ' +
       'Items are matched by key (default: the code), so sending one item changes only that one; remove drops items. ' +
-      'Show every prompt to the person (one Prompt Review page) and pass approve: true only once they approve; any later change puts it back to draft. ' +
+      'Show every prompt to the person in the chat (before → after for regenerates) and pass approve: true only once they approve; any later change puts it back to draft. ' +
       'Returns the batch with its cost estimate.',
     input: {
       client: z.string(),

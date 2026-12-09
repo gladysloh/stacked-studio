@@ -33,7 +33,7 @@ clients/<client>/
     ├── looks/<look>.yaml      A shared look (sky, sea, light) applied to several assets
     ├── progress/YYYY-MM-DD.md The day's working log
     ├── versions/generated/    Images made for the project but not for one asset (managed by the studio)
-    ├── <CODE>-<name>/         One per deliverable, e.g. ABC001-night-serum-hero
+    ├── NN <group>/<CODE>-<name>/  One per deliverable in its group folder, e.g. 01 Working/ABC001-night-serum-hero
     │   ├── deliverable.yaml   Code, `group` (Working, Approved, Other…), messaging, deck images
     │   ├── brief.md           What this asset must say and show
     │   ├── direction.yaml     Its creative direction, when developed
@@ -50,7 +50,7 @@ clients/_scratch/              Work without a client, same layout (projects/scra
 
 **Shared or per asset?** Anything more than one asset uses lives one level up: product models in `products/`, a section's mood images in `projects/<p>/references/<section>/`, looks and group directions in the project. An asset points to them in its `deliverable.yaml` or `scene.json`; it doesn't keep a copy.
 
-**Groups are a field, not a folder.** Asset folders always sit directly in the project. The deck's grouping (Working, Approved, Other) is `group:` in each `deliverable.yaml`, and the Workbench shows it as headings. Older projects with `01 Working/`-style folders are still read.
+**Groups are folders that follow a field.** Asset folders sit in numbered group folders inside the project (`01 Working/`, `02 Approved/`, `03 Other/`, numbered by project.yaml `groups`) so the grouping shows in Finder. The record is `group:` in each `deliverable.yaml`: change it and the next organise moves the whole asset folder (relative paths inside, like Blender textures in `3d/`, keep working). An asset with no `group:` stays where it is.
 
 **Names:** lowercase with hyphens for everything the studio makes; asset folders `<CODE>-<name>` (the name at most 40 characters); versions of a hand-made file end in `-v1`, `-v2`…; a leading `_` marks folders the studio keeps for itself or archives. No spaces.
 
@@ -64,7 +64,7 @@ products/<product>/3d/
 ├── views/ (or views-vN/)                       Check renders next to the packshot
 └── archive/                                    Versions no longer used
 
-projects/<p>/<CODE>-<name>/3d/
+projects/<p>/NN <group>/<CODE>-<name>/3d/
 ├── scene.json                 The 3D Studio's set (products are linked from products/, never copied)
 ├── renders/  textures/  hdri/  Saved by the 3D Studio
 ├── scene/                     The current Blender scene: <code>-scene-vN.blend with its scene-args-vN.json, layout-vN.png, scripts/, prompts/

@@ -22,33 +22,30 @@ When the render has abstract stand-ins (`scene-3d`), say so and say what each be
 - Each packshot's note: what it's for and what it's **not** for: "use it for how the product looks, never for position, angle or size".
 - Label: reproduce it exactly as in the packshot, placed where the label sits in [Image 1] and following its perspective; never redraw or rewrite it. Print the exact `label_text` lines.
 - Don't describe print quality ("crisp", "tack-sharp typography"): on one product it made the model swap in a newer label design.
-- Describe each material by its physical look and a short colour palette: lit, mid and shadow tones (hex values are fine in the prompt), plus its finish (matte, velvety, glossy, droplets).
+- Describe each material by its physical look and a short colour palette: lit, mid and shadow tones in words (no hex codes; see below), plus its finish (matte, velvety, glossy, droplets).
 
 ## Template
+Follow the render prompt order: geometry → labels → materials → how materials take light → environment light → photo treatment. Describe what the light does (highlights, reflections, shadows, light passing through), not only where it comes from. Keep the materials and light sections free of product names and label words.
 ```
-OBJECTIVE
-Reconstruct the scene in [Image 1] as a real-world, professionally photographed commercial campaign featuring the authentic product from [Image 2].
+1. GEOMETRY AND CAMERA
+Image 1 is the exact reference for the whole picture: keep its camera, framing, and every object's silhouette, proportions, position and scale. Change only materials, surfaces and light, to make a real photograph.
 
-REFERENCE HIERARCHY
-[Image 1] — spatial and visual blueprint: object geometry, dimensions, relative scale, positions, camera perspective, framing and composition. Its base colours, material properties and light direction set the intended visual direction.
-[Image 2] — authentic product: packaging, colours, finishes, branding, typography and printed artwork.
-([Image 3] — photographic treatment only.)          ← only with a style reference
+2. PRODUCT AND LABEL
+The <type> from image 2: reproduce its packaging, logo and label exactly as in image 2, at the position, angle and size it has in image 1. Use image 2 for how the product looks, never for position, angle or size.
 
-PRODUCT FIDELITY
-Reproduce the product from [Image 2] within the geometry, scale, orientation and position the product has in [Image 1]. Print exactly: "<label_text from product.yaml>".
+3. MATERIALS
+<each surface by its physical look: lit, mid and shadow tones in words, finish (matte, velvety, glossy, droplets)>
 
-CREATIVE DIRECTION
-<every required element, named: environment, props, ingredients, colours, intent>
+4. HOW THE MATERIALS TAKE LIGHT
+<per material: where highlights sit, what it reflects, how light passes through, how soft its shadow edge is>
 
-MATERIALS AND LIGHTING
-Authentic physical materials, realistic surface texture, natural light transmission, believable reflections, refraction and shadows. <specific materials; light quality, direction, atmosphere>
+5. ENVIRONMENT LIGHT
+<one coherent setup: direction, quality, source, atmosphere; the shadows and reflections it casts across the scene>
 
-PHOTOGRAPHIC TREATMENT
-<style, optics, depth of field, exposure, grade>. Elevate the lookdev render into a fully realised photograph with the material richness and optical realism of professional commercial photography.
-
-OUTPUT REQUIREMENTS
-Maintain the geometry, composition, camera perspective and relative scale of [Image 1]. Every element in the creative direction is visibly present and the product branding is accurate.
+6. PHOTOGRAPHIC TREATMENT
+<style, optics, depth of field, exposure, grade>. A real photograph with the material richness and optical realism of professional commercial photography.
 ```
+([Image 3] — photographic treatment only: add one line under 6, only with a style reference.)
 With a plain layout (composite, mockup, sketch) [Image 1] carries geometry and camera only: write colours, materials and light in full in the sections above.
 
 ## Model quirks (Nano Banana Pro, production-tested)

@@ -9,6 +9,8 @@ metadata:
 
 # Change an image
 
+Edit only when the person explicitly says edit. Otherwise a change is a regenerate from the record's prompt (see `image-generate`).
+
 ## Pick the move
 | Request | Call |
 |---|---|
@@ -30,4 +32,4 @@ The source image is passed automatically — don't add it again. Pick the output
 - `what_changed`: one line for the history ("Softer key light, upper left").
 
 ## After
-Open the result. If the person is weighing old vs new, call `image_compare` with both. Use `history` to show every version of an image.
+Read the result with the Read tool and give its path; never run `open` on images or folders. With a client, run `organise_folders` now, then `drive_push_versions` and `review_deck` (`redraw: [code]`) in the background. If the person is weighing old vs new, call `image_compare` with both. Use `history` to show every version of an image.

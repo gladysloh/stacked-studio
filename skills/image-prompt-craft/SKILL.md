@@ -43,7 +43,11 @@ When a reference and the direction disagree on a dimension, the direction wins, 
 Show the adapted prompt to the person before generating.
 
 ## Method
-1. **Product identity comes from the image, not your words.** Name the product and stop. Never describe its packaging, colour, label or typography; the attached photo is the identity, and words compete with it. In a multi-product shot, a short *visual handle* to tell products apart ("the gold tube with the brown cap") is the only allowed description. Ask for every product to be fully visible unless the direction says otherwise. Pass the product shots that match the deliverable's **Product** first in `references`.
+1. **Product identity comes from the image, not your words.** Name the product and stop. Never describe its packaging, colour, label or typography; the attached photo is the identity, and words compete with it. The one exception is the product's locked `shape` description from `product.yaml`: use it verbatim. Keep one locked description per product; test variations only on purpose, then save the winner. Ask for every product to be fully visible unless the direction says otherwise. Pass the product shots that match the deliverable's **Product** first in `inputs` (role `product`).
+
+   **Several products:** refer to each as "the <type> from image N" (e.g. "the tube from image 2"). No product names, colour words or label text near a product or in input notes: they get printed onto labels. Never write "authentic product".
+
+   **Tilt:** name where the cap and base sit ("cap up and to the right, base lower left"), not "lean left/right".
 2. **Put the most fragile thing first.** Lead with the camera line, then product identity and placement, then the rest. The model weighs early words most.
 3. **Choose the prompt's shape.**
    - **Reference attached → terse.** Camera, subject (with true materials), environment, lighting, mood, once each. Don't restate what the reference already carries unless you're changing it.
@@ -90,11 +94,11 @@ Show the adapted prompt to the person before generating.
     - When the model keeps snapping back to a reference, ask for **small relative changes** from the latest version ("about 10° lower than the previous frame, same direction"). Stop after three steps that don't move it, and suggest a different route.
     - If the person edited the prompt themselves, use it word for word.
 
-11. **Keywords: short, plain and the person's own.** When the person gives keywords, use them as written, 4–6 plain phrases ("warm golden-brown limestone rock, ochre", "gentle wind ripples"), plus at most one short framing line. Don't stack extra descriptors on top. Colours that must match go in as words plus a colour code marked "for matching only; never print it".
+11. **Simple words: short, plain and the person's own.** Short prompts, one change per run. When the person gives keywords, use them as written, 4–6 plain phrases ("warm golden-brown limestone rock, ochre", "gentle wind ripples"), plus at most one short framing line. Don't stack extra descriptors on top. Colours that must match go in as words plus a colour code marked "for matching only; never print it".
 
 Worked prompts: [examples.md](references/examples.md).
 
-Name shots precisely with the **shot library**. `shot_library` (query or category) gives each angle, placement, pose, light, surface and motion entry with wording the model follows and its known problems. With an id it also returns the team's tagged example images: pass the best one as an input (role `reference` or `layout`, with a note saying what to take).
+Name shots precisely with the **shot library**. `shot_library` (query or category) gives each angle, placement, pose, light, surface and motion entry with wording the model follows and its known problems. With an id it also returns the team's tagged example images. For client work, study the best one and describe it in words; don't pass it (inputs stay products only). Without a client, you can pass it (role `reference` or `layout`, with a note saying what to take).
 
 Deeper notes from production work:
 - [gemini-prompt-best-practices.md](references/gemini-prompt-best-practices.md) — what Nano Banana honours and ignores, product-label limits, tested openers and negatives.
@@ -113,8 +117,9 @@ One or two sentences each, written for an art director:
 Call `image_generate` with:
 - `instruction`: the person's words, exactly;
 - `prompt`;
-- `references`: product shots first, each with a short `note`;
-- `deliverable`, and `concept` when continuing one;
-- `image_edit` (mode `edit`) and `what_changed` when refining.
+- `inputs`: product shots first (role `product`), each with a short `note`;
+- `deliverable`, and `concept` when continuing one.
 
-Then open the image, check it, and reply with the what / why / how note in a few lines. Other formats: [format-adaptation](../format-adaptation/SKILL.md). Checking an image: [creative-qa](../creative-qa/SKILL.md).
+Refining: take the exact prompt from the record, replace the changed detail in place, and call `image_generate` again. `image_edit` is a separate tool, used only when the person asks for an edit.
+
+Show the prompt and wait for approval before generating. Then read the image, check it, and reply with the what / why / how note in a few lines. Other formats: [format-adaptation](../format-adaptation/SKILL.md). Checking an image: [creative-qa](../creative-qa/SKILL.md).

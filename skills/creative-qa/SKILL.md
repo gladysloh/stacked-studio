@@ -51,7 +51,7 @@ Up to 3. Each is one concrete instruction under 25 words, phrased as **what to c
 
 ## Labels and repeat failures
 - **Label check:** compare visible label text against the product's real name, letter by letter. Report clean / wrong (quote it) / no text visible. A wrong label is a fail in `visual_execution`; suggest a new version, not a retouch.
-- **Known product quirks:** when a product fails the same way every time (a word that always comes out misspelled), check it first and name it in the suggestion. Suggest it as client knowledge (a draft note in `clients/<client>/knowledge/` (`status: draft`), kind `products`) so it's remembered.
+- **Known product quirks:** when a product fails the same way every time (a word that always comes out misspelled), check it first and name it in the suggestion. Suggest it as client knowledge (a draft note in `clients/<client>/brand/notes/` (`status: draft`), kind `products`) so it's remembered.
 - **Stop-loss:** if this is the 5th version in one history and the same problem persists, say so and suggest a different route (a new reference, a different angle, compositing or a manual retouch) instead of another refine.
 
 ## Save it
