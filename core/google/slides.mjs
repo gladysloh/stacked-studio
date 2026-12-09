@@ -150,6 +150,22 @@ export async function importDeck(client, ref, { thumbnails = false } = {}) {
  * of the slide. Stored in the media cache and recorded in the deliverable's files
  * (role "visual", source "working-deck"), so review decks show what's in the deck today.
  */
+/** The visual among `visuals` that shows the same picture as `sha` (bigger, cropped or zoomed), or null. Needs the optional media tools; without them, nothing matches. */
+async function samePictureAs(sha, visuals) {
+  if (!visuals.length) return null;
+  try {
+    const { runMedia } = await import('../py.mjs');
+    let best = null;
+    for (const v of visuals) {
+      const r = await runMedia('same_picture', { a: { sha }, b: { sha: v.sha } });
+      if (r.same && (!best || r.distance < best.d)) best = { v, d: r.distance };
+    }
+    return best?.v ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function pullDeckVisuals(client, project, codes) {
   const { listDeliverables, deliverableDir } = await import('../workspace.mjs');
   const { writeYamlAtomic } = await import('../fsutil.mjs');
@@ -217,10 +233,17 @@ export async function pullDeckVisuals(client, project, codes) {
     const file = layout.assetYaml(deliverableDir(client, project, code));
     const d = readYaml(file, {}) ?? {};
     d.files ??= [];
-    const entry = { sha: m.sha, mime, width: m.width ?? null, height: m.height ?? null, role: 'visual', name: `Working deck · slide ${n}`, source: 'working-deck', slide: n, ...(inside.length ? { mockup: true } : {}), pulled: new Date().toISOString() };
+    const pulled = new Date().toISOString();
+    // Slides only gives a reduced copy of an image. When it's a picture the asset already has (from the
+    // .pptx import, full size), that sharp copy becomes Current instead of a blurry second one.
+    // Mock-ups (products swapped in, boxes drawn) are always kept as they are.
+    const same = inside.length ? null : await samePictureAs(m.sha, d.files.filter((f) => f.role === 'visual' && !f.blank && f.source !== 'working-deck' && f.sha !== m.sha));
+    const entry = same
+      ? { ...same, source_also: 'working-deck', slide_in_working_deck: n, pulled }
+      : { sha: m.sha, mime, width: m.width ?? null, height: m.height ?? null, role: 'visual', name: `Working deck · slide ${n}`, source: 'working-deck', slide: n, ...(inside.length ? { mockup: true } : {}), pulled };
     // The latest visual goes last (the review deck shows the last one as "Current").
     // Earlier pulls are replaced; visuals from the .pptx import stay as earlier rounds.
-    d.files = [...d.files.filter((f) => f.sha !== m.sha && f.source !== 'working-deck'), entry];
+    d.files = [...d.files.filter((f) => f.sha !== m.sha && f.sha !== entry.sha && f.source !== 'working-deck'), entry];
     writeYamlAtomic(file, d);
     out.push({ code, ok: true, slide: n, sha: m.sha, width: m.width, height: m.height, mockup: inside.length > 0 });
   }

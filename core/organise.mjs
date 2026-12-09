@@ -169,9 +169,14 @@ export function organiseClient(client, { dryRun = false, oneHome: forceOneHome }
         out.kept++;
         continue;
       }
-      // Something the person put there: never overwrite it.
-      out.skipped_existing.push(rel);
-      continue;
+      // The studio's own earlier copy of another image (a name passed to a different image): replace it.
+      if (placed[rel] && sha256(fs.readFileSync(dest)) === placed[rel]) {
+        if (!dryRun) fs.rmSync(dest);
+      } else {
+        // Something the person put there: never overwrite it.
+        out.skipped_existing.push(rel);
+        continue;
+      }
     }
     if (!dryRun) placeCopy(mediaPath(sha), dest);
     placed[rel] = sha;

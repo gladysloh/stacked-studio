@@ -81,3 +81,22 @@ test('the folder check finds what is out of place, and --fix only touches safe t
   const after = checkClient(c).problems.map((x) => x.check);
   assert.ok(!after.includes('junk') && !after.includes('group'));
 });
+
+test('organise: when a copy name passes to another image, its own old copy is replaced in one run', async () => {
+  const { ws, c, p, img, writeYamlAtomic } = await project();
+  const { organiseClient } = await import('../core/organise.mjs');
+  const a = ws.ensureAsset(c, p, 'ABC001', { title: 'one', group: 'Working' });
+  const x = img(11), y = img(12);
+  writeYamlAtomic(ws.layout.assetYaml(a), { code: 'ABC001', group: 'Working', files: [{ sha: x.sha, role: 'visual' }, { sha: y.sha, role: 'visual' }] });
+  organiseClient(c);
+  writeYamlAtomic(ws.layout.assetYaml(a), { code: 'ABC001', group: 'Working', files: [{ sha: y.sha, role: 'visual' }] });
+  const r = organiseClient(c);
+  assert.deepEqual(r.skipped_existing, []);
+  const { hashFile } = await import('../core/fsutil.mjs');
+  assert.equal(hashFile(path.join(a, 'versions', 'deck-01.png')), y.sha);
+  assert.equal(fs.existsSync(path.join(a, 'versions', 'deck-02.png')), false);
+  // a file the person put at a studio name is still never overwritten
+  fs.writeFileSync(path.join(a, 'versions', 'deck-02.png'), 'mine');
+  writeYamlAtomic(ws.layout.assetYaml(a), { code: 'ABC001', group: 'Working', files: [{ sha: y.sha, role: 'visual' }, { sha: x.sha, role: 'visual' }] });
+  assert.deepEqual(organiseClient(c).skipped_existing.map((s) => path.basename(s)), ['deck-02.png']);
+});

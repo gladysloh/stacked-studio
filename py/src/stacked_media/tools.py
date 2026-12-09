@@ -223,4 +223,58 @@ def dhash(args: dict, out_dir: Path) -> dict:
     return {"hashes": out}
 
 
-REGISTRY = {"list": list_tools, "dhash": dhash, "rotate": rotate, "thumbnail": thumbnail, "crop": crop, "layout_guide": layout_guide, "trim": trim, "blank_check": blank_check, "image_info": image_info, "palette": palette, "cutout": cutout}
+def _dhash_img(im) -> int:
+    g = im.convert("L").resize((17, 16))
+    px = list(g.getdata())
+    bits = 0
+    for row in range(16):
+        for col in range(16):
+            bits = (bits << 1) | (1 if px[row * 17 + col] > px[row * 17 + col + 1] else 0)
+    return bits
+
+
+def _diff90(a, b) -> float:
+    """95th-percentile per-pixel difference (0-255) of two equal-size RGB images: small changed areas count."""
+    pa, pb = a.getdata(), b.getdata()
+    d = sorted(max(abs(x[0] - y[0]), abs(x[1] - y[1]), abs(x[2] - y[2])) for x, y in zip(pa, pb))
+    return d[int(len(d) * 0.95)]
+
+
+def same_picture(args: dict, out_dir: Path) -> dict:
+    """Whether two images show the same picture, even when one is smaller, recompressed, cropped or
+    zoomed in (e.g. a slide's reduced copy of an image), and not when something in it was changed (a
+    product swapped in a mock-up). The smaller image is aligned to the best-fitting window of the larger
+    one (zooms and positions) and the pixels compared: distance is the 95th-percentile difference
+    (0-255) at the best fit; same if <= max_distance (default 30)."""
+    Image = _pil()
+    from PIL import ImageFilter
+
+    a, b = _input(args["a"]), _input(args["b"])
+    S = 64
+    with Image.open(a) as ia, Image.open(b) as ib:
+        ia, ib = ia.convert("RGB"), ib.convert("RGB")
+        ia.thumbnail((400, 400))
+        ib.thumbnail((400, 400))
+        best = 255.0
+        for big, small in ((ia, ib), (ib, ia)):
+            tgt = small.resize((S, S)).filter(ImageFilter.GaussianBlur(1))
+            W, H = big.size
+            ar = small.width / small.height
+            cw0, ch0 = (H * ar, H) if W / H > ar else (W, W / ar)
+            cand = []
+            for zoom in (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5):
+                cw, ch = cw0 * zoom, ch0 * zoom
+                for fy in (i / 8 for i in range(9)):
+                    for fx in (i / 8 for i in range(9)):
+                        x, y = (W - cw) * fx, (H - ch) * fy
+                        win = big.crop((round(x), round(y), round(x + cw), round(y + ch))).resize((16, 16))
+                        t16 = small.resize((16, 16))
+                        coarse = sum(abs(p - q) for u, v in zip(win.getdata(), t16.getdata()) for p, q in zip(u, v))
+                        cand.append((coarse, x, y, cw, ch))
+            for _, x, y, cw, ch in sorted(cand)[:6]:
+                win = big.crop((round(x), round(y), round(x + cw), round(y + ch))).resize((S, S)).filter(ImageFilter.GaussianBlur(1))
+                best = min(best, _diff90(win, tgt))
+    return {"distance": round(best, 1), "same": best <= float(args.get("max_distance", 30))}
+
+
+REGISTRY = {"list": list_tools, "dhash": dhash, "same_picture": same_picture, "rotate": rotate, "thumbnail": thumbnail, "crop": crop, "layout_guide": layout_guide, "trim": trim, "blank_check": blank_check, "image_info": image_info, "palette": palette, "cutout": cutout}

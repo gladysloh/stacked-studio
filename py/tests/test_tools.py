@@ -53,3 +53,30 @@ def test_thumbnail_crop_and_layout_guide(tmp_path, monkeypatch):
 def test_rotate_tilts_clockwise(tmp_path):
     out = run("rotate", {"path": str(make(tmp_path)), "degrees": 90})
     assert out["width"] == 20 and out["height"] == 40
+
+
+def scene(tmp_path: Path, name: str, swap: bool = False) -> Path:
+    """A busy test picture: gradient, shapes; with swap, the 'product' in the middle is different."""
+    from PIL import ImageDraw
+
+    im = PIL.new("RGB", (600, 800))
+    for y in range(800):
+        for x in range(0, 600, 4):
+            im.paste((x * 255 // 600, y * 255 // 800, 120), (x, y, x + 4, y + 1))
+    d = ImageDraw.Draw(im)
+    d.ellipse((40, 60, 220, 240), fill=(250, 240, 200))
+    d.rectangle((380, 520, 560, 760), fill=(30, 60, 90))
+    d.rectangle((250, 250, 350, 600), fill=(10, 10, 10) if swap else (240, 200, 210))
+    p = tmp_path / name
+    im.save(p)
+    return p
+
+
+def test_same_picture_smaller_and_cropped_but_not_changed(tmp_path):
+    big = scene(tmp_path, "big.png")
+    small = tmp_path / "small.png"
+    with PIL.open(big) as im:
+        im.crop((30, 60, 570, 740)).resize((300, 378)).save(small, quality=70)
+    assert run("same_picture", {"a": {"path": str(big)}, "b": {"path": str(small)}})["same"] is True
+    swapped = scene(tmp_path, "swap.png", swap=True)
+    assert run("same_picture", {"a": {"path": str(big)}, "b": {"path": str(swapped)}})["same"] is False
