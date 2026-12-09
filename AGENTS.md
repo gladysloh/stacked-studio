@@ -59,12 +59,12 @@ The full layout and what each folder is for: `docs/client-folders.md`. In short:
 ```
 clients/<client>/client.yaml, brand/{brand.md, notes/, logos/, assets/}, products/{<p>/{product.yaml, photos/, cutouts/, 3d/}, _groups/}, library/{references, past-work, moodboards}, decks/, inbox/
 clients/<client>/projects/<project>/project.yaml, brief.md, references/<section>/, directions/, looks/, progress/, _archive/, _records/
-clients/<client>/projects/<project>/<CODE>-<name>/deliverable.yaml (code, group), brief.md, direction.yaml, references/, versions/, final/, concepts/, 3d/, experiments/
+clients/<client>/projects/<project>/NN <group>/<CODE>-<name>/deliverable.yaml (code, group), brief.md, direction.yaml, references/, versions/, final/, concepts/, 3d/, experiments/
 ```
 
 - Briefs, brand rules, notes, concepts and moodboards are plain files: read and write them directly. Never edit `_records/` (records are never changed), and only add approvals through `review`.
 - New brand facts go into `brand/notes/` as drafts. Only the person promotes them to `brand/brand.md`.
-- Asset folders always sit directly in the project; their deck group (Working, Approved, Other) is `group:` in `deliverable.yaml`. Never make group folders.
+- Asset folders sit in numbered group folders (`01 Working/`, `02 Approved/`, `03 Other/`). The record is `group:` in `deliverable.yaml`: change that, and `organise_folders` moves the whole folder. Don't move asset folders by hand.
 - Shared things live one level up and are pointed to, not copied: product models in `products/<p>/3d/`, a section's mood in `projects/<p>/references/<section>/`. An asset's own 3D work is its `3d/` folder (`scene/` current Blender scene, `<topic>/` trials, `archive/`; `scene.json` + `renders/` from the 3D Studio); don't move files inside it (Blender finds textures by their place).
 - Images live in `media/` by hash (private data, not a cache). The readable copies in client folders are rebuilt by `organise_folders`. Files people add themselves are never touched.
 - New images people drop in `inbox/` get filed with the `organise-inbox` skill.

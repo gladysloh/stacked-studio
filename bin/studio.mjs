@@ -37,7 +37,8 @@ const HELP = `stacked-studio
 
   studio doctor [--json]                    check everything works
   studio keys set <gemini|fal> [--label L]  save an API key (typed at a hidden prompt)
-  studio keys list | remove <service>
+  studio keys use <service> <name>          switch to a saved, named key (no pasting)
+  studio keys list | remove <service> [name]
   studio config [<setting> [<value>]]       daily_cap_usd, image_provider, image_model, aspect, size, author
   studio spend                              what you've spent, per day and per key
 
@@ -106,7 +107,12 @@ async function main() {
       const [sub, service] = pos;
       if (sub === 'list' || !sub) {
         const rows = keys.keyStatus();
-        return out(rows.map((k) => `${k.saved ? '✓' : '·'} ${k.label.padEnd(8)} ${k.saved ? `saved (${k.source}${k.key_label ? `, ${k.key_label}` : ''}, …${k.fingerprint})` : 'not set'}  — ${k.used_for}`).join('\n') + `\nStored in: ${keys.backendLabel()}`);
+        const named = (id) => keys.namedKeys(id).map((n) => `${n.active ? '●' : '○'} ${n.label} …${n.fingerprint}`).join('  ');
+        return out(rows.map((k) => `${k.saved ? '✓' : '·'} ${k.label.padEnd(8)} ${k.saved ? `saved (${k.source}${k.key_label ? `, ${k.key_label}` : ''}, …${k.fingerprint})` : 'not set'}  — ${k.used_for}${named(k.id) ? `\n           ${named(k.id)}` : ''}`).join('\n') + `\nStored in: ${keys.backendLabel()}`);
+      }
+      if (sub === 'use') {
+        const r = keys.useKey(service, pos[2]);
+        return out(`Now using your ${keys.SERVICES[service].label} key "${r.label}" (…${r.fingerprint}).`);
       }
       if (sub === 'set' || sub === 'import') {
         if (!keys.SERVICES[service]) throw new Error(`Which service? studio keys ${sub} <${Object.keys(keys.SERVICES).join('|')}>`);
@@ -116,8 +122,8 @@ async function main() {
         return out(`Saved your ${keys.SERVICES[service].label} key to the ${keys.backendLabel(b)}.`);
       }
       if (sub === 'remove') {
-        keys.removeKey(service);
-        return out(`Removed the ${service} key.`);
+        keys.removeKey(service, pos[2]);
+        return out(`Removed the ${service} key${pos[2] ? ` "${pos[2]}"` : ''}.`);
       }
       throw new Error(`Unknown: studio keys ${sub}`);
     }

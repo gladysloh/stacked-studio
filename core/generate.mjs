@@ -101,7 +101,7 @@ export async function makeImage(input) {
       inherit = prev.provider;
     } catch {}
   }
-  const { provider, key, fingerprint } = pickProvider(kind, wantProvider ?? inherit);
+  const { provider, key, fingerprint, key_label } = pickProvider(kind, wantProvider ?? inherit);
   const useModel = kind === 'image' ? model || s.image_model || provider.DEFAULT_MODEL : model ?? null;
   const resolvedModel = provider.MODELS?.[useModel] ? useModel : provider.DEFAULT_MODEL;
   const useSize = size || s.size;
@@ -183,9 +183,9 @@ export async function makeImage(input) {
     const m = putMedia(img.data, img.mime);
     return { sha: m.sha, mime: m.mime, bytes: m.bytes, width: m.width ?? null, height: m.height ?? null };
   });
-  const rec = { ...base, outputs, cost_usd: result.cost_usd, ...(result.failures?.length ? { error: result.failures.join('; ') } : {}) };
+  const rec = { ...base, outputs, cost_usd: result.cost_usd, ...(fingerprint ? { paid_with: { key: key_label ?? null, fingerprint } } : {}), ...(result.failures?.length ? { error: result.failures.join('; ') } : {}) };
   writeGeneration(rec);
-  recordSpend({ provider: provider.id, model: rec.model, cost_usd: rec.cost_usd, fingerprint, record_id: id });
+  recordSpend({ provider: provider.id, model: rec.model, cost_usd: rec.cost_usd, fingerprint, key_label, record_id: id });
   return withReview(rec);
 }
 

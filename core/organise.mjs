@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readJson, readYaml, sha256, slugify, writeJsonAtomic } from './fsutil.mjs';
 import { EXT, mediaPath } from './media.mjs';
 import { listGenerations, withReview } from './records.mjs';
-import { clientDir, layout, listDeliverables, listProjects } from './workspace.mjs';
+import { clientDir, layout, listDeliverables, listProjects, sortIntoGroupFolders } from './workspace.mjs';
 import { listProducts } from './products.mjs';
 import { readSections, sectionSlug } from './sections.mjs';
 
@@ -120,8 +120,10 @@ export function organiseClient(client, { dryRun = false } = {}) {
   const dir = clientDir(client);
   const manifestFile = path.join(dir, MANIFEST);
   const placed = readJson(manifestFile, {}) ?? {};
+  // Asset folders follow their deck group first, so the readable copies land in the right place.
+  const grouped = listProjects(client).map((p) => ({ project: p.slug, ...sortIntoGroupFolders(client, p.slug, { dryRun }) }));
   const want = desiredTree(client);
-  const out = { client, placed: 0, kept: 0, removed: 0, skipped_existing: [], files: want.size };
+  const out = { client, placed: 0, kept: 0, removed: 0, skipped_existing: [], files: want.size, regrouped: grouped.flatMap((g) => g.moved.map((m) => ({ project: g.project, ...m }))), group_clashes: grouped.flatMap((g) => g.clashes.map((m) => ({ project: g.project, ...m }))) };
 
   for (const [rel, sha] of want) {
     const dest = path.join(dir, rel);

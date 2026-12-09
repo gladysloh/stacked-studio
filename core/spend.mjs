@@ -26,9 +26,9 @@ export function checkBudget(estimate) {
   return { cap, spent };
 }
 
-export function recordSpend({ provider, model, cost_usd, fingerprint, record_id }) {
+export function recordSpend({ provider, model, cost_usd, fingerprint, key_label, record_id }) {
   if (!cost_usd) return;
-  appendJsonl(paths().spend, { at: new Date().toISOString(), provider, model, cost_usd, key: fingerprint ?? null, record: record_id ?? null });
+  appendJsonl(paths().spend, { at: new Date().toISOString(), provider, model, cost_usd, key: fingerprint ?? null, key_label: key_label ?? null, record: record_id ?? null });
 }
 
 export function spendSummary(days = 30) {

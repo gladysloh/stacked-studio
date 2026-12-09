@@ -35,12 +35,12 @@ export function pickProvider(kind, requested) {
     if (!p.keyService) return { provider: p };
     const k = getKey(p.keyService);
     if (!k) throw new StudioError(`No ${p.label} key is saved yet.`, `In a terminal: studio keys set ${p.keyService}`);
-    return { provider: p, key: k.key, fingerprint: k.fingerprint };
+    return { provider: p, key: k.key, fingerprint: k.fingerprint, key_label: k.label };
   }
   for (const p of [gemini, fal]) {
     if (!p.kinds.includes(kind)) continue;
     const k = getKey(p.keyService);
-    if (k) return { provider: p, key: k.key, fingerprint: k.fingerprint };
+    if (k) return { provider: p, key: k.key, fingerprint: k.fingerprint, key_label: k.label };
   }
   return { provider: mock };
 }

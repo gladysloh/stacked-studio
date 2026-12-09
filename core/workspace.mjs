@@ -185,11 +185,12 @@ export function allProjects() {
 export const codeOf = (folder) => String(folder).match(/^([A-Za-z0-9]+)/)?.[1] ?? folder;
 
 /**
- * Deliverables sit directly in the project folder. Their deck group (Working, Approved, Other…) is the
- * `group` field in deliverable.yaml, in the order listed by project.yaml `groups`.
+ * Deliverables are sorted into numbered group folders inside the project ("01 Working", "02 Approved",
+ * "03 Other"), so the deck's grouping shows in Finder. The `group` field in deliverable.yaml is the
+ * record; the folder follows it (sortIntoGroupFolders, run by organise). Numbers follow project.yaml
+ * `groups`. An asset with no `group` field stays where it is (its folder, if any, is its group).
  *
- * Older projects sorted them into group folders ("01 Working", "02 Approved"): two digits, then a
- * space, "_" or "-", and no deliverable.yaml itself. These are still read, never written.
+ * A group folder is two digits, then a space, "_" or "-", and has no deliverable.yaml itself.
  */
 export const isGroupFolder = (dir) => /^\d{2}[ _-]/.test(path.basename(dir)) && !fs.existsSync(path.join(dir, 'deliverable.yaml'));
 /** "01 Working" → "Working". */
@@ -226,14 +227,58 @@ export function deliverableSlug(title) {
   return (cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : s.slice(0, 40)).replace(/-+$/, '');
 }
 
-/** The folder for a deliverable code; with `create`, made as <CODE>-<title> directly in the project folder (with its `group`, if given). */
+/** The numbered folder name for a group in a project: an existing one with that label, else "NN <group>" by project.yaml `groups`. */
+export function groupFolderName(client, project, group) {
+  const base = projectDir(client, project);
+  const existing = fs.existsSync(base) ? fs.readdirSync(base).filter((n) => isGroupFolder(path.join(base, n))) : [];
+  const hit = existing.find((n) => groupLabel(n).toLowerCase() === String(group).toLowerCase());
+  if (hit) return hit;
+  const order = readYaml(layout.projectYaml(client, project), {})?.groups ?? [];
+  const i = order.findIndex((g) => String(g).toLowerCase() === String(group).toLowerCase());
+  const used = new Set(existing.map((n) => Number(n.slice(0, 2))));
+  let n = i >= 0 ? i + 1 : Math.max(order.length, ...used, 0) + 1;
+  while (i < 0 && used.has(n)) n++;
+  return `${String(n).padStart(2, '0')} ${group}`;
+}
+
+/** The folder for a deliverable code; with `create`, made as <CODE>-<title> in its group folder (or the project, with no group). */
 export function deliverableDir(client, project, code, { title, group, create = false } = {}) {
   const hit = listDeliverables(client, project).find((d) => d.code.toLowerCase() === String(code).toLowerCase());
   if (hit) return hit.dir;
   if (!create) return null;
   const name = title ? `${code}-${deliverableSlug(title)}` : String(code);
-  const dir = path.join(projectDir(client, project), name);
+  const parent = group ? path.join(projectDir(client, project), groupFolderName(client, project, group)) : projectDir(client, project);
+  const dir = path.join(parent, name);
   fs.mkdirSync(dir, { recursive: true });
   if (!fs.existsSync(path.join(dir, 'deliverable.yaml'))) writeYamlAtomic(path.join(dir, 'deliverable.yaml'), { code: String(code), ...(group ? { group: String(group) } : {}), status: 'not_started' });
   return dir;
+}
+
+/**
+ * Moves each asset folder into the group folder its deliverable.yaml `group` names. Whole folders move,
+ * so relative paths inside (Blender textures in 3d/) keep working. Never overwrites: a clash is reported.
+ * Empty group folders left behind are removed.
+ */
+export function sortIntoGroupFolders(client, project, { dryRun = false } = {}) {
+  const base = projectDir(client, project);
+  const out = { moved: [], clashes: [] };
+  for (const d of listDeliverables(client, project)) {
+    const meta = readYaml(path.join(d.dir, 'deliverable.yaml'), {}) ?? {};
+    if (!meta.group) continue; // no field: wherever the person put it is its group
+    const want = path.join(groupFolderName(client, project, meta.group), d.folder);
+    if (want === d.rel) continue;
+    const dest = path.join(base, want);
+    if (fs.existsSync(dest)) { out.clashes.push({ code: d.code, from: d.rel, to: want }); continue; }
+    out.moved.push({ code: d.code, from: d.rel, to: want });
+    if (dryRun) continue;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.renameSync(d.dir, dest);
+  }
+  if (!dryRun && fs.existsSync(base)) {
+    for (const n of fs.readdirSync(base)) {
+      const g = path.join(base, n);
+      if (isGroupFolder(g) && fs.readdirSync(g).filter((m) => !m.startsWith('.')).length === 0) fs.rmSync(g, { recursive: true });
+    }
+  }
+  return out;
 }
